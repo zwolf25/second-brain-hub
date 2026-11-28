@@ -22,3 +22,18 @@ pub fn start(vault_path: &Path, on_change: impl Fn() + Send + 'static) -> Result
 
     Ok(debouncer)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Guards notify upgrades: unit tests elsewhere never start a real watcher.
+    #[test]
+    fn calls_on_change_when_a_file_is_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _watcher = start(dir.path(), move || { let _ = tx.send(()); }).unwrap();
+        std::fs::write(dir.path().join("a.md"), "x").unwrap();
+        rx.recv_timeout(Duration::from_secs(10)).expect("no change event");
+    }
+}

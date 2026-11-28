@@ -16,3 +16,11 @@ test("main.js has no native alert() calls outside comments", () => {
     .filter(([, line]) => !line.trimStart().startsWith("//") && /(^|[^\w.])alert\(/.test(line));
   assert.deepEqual(offenders, [], `use notifyError() instead: ${JSON.stringify(offenders)}`);
 });
+
+// tauri-action ignores unknown inputs, and renamed this one between v0 and v1 (BACKLOG TD-18, TD-19).
+test("build.yml turns off tauri-action's own latest.json with the v1 input name", () => {
+  const yml = readFileSync(join(root, ".github", "workflows", "build.yml"), "utf8");
+  assert.match(yml, /tauri-apps\/tauri-action@v1\b/);
+  assert.match(yml, /^\s+uploadUpdaterJson: false$/m);
+  assert.doesNotMatch(yml, /includeUpdaterJson/);
+});

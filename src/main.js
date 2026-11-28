@@ -2386,7 +2386,7 @@ function compHtml(comp, status, q = "") {
   const mp = s.map.filter((x) => ok(compName(x.o.name))), pr = s.primary.filter((x) => ok(x.profile.name)),
     ot = s.other.filter((x) => ok(x.added ? x.added.name : compName(x.o.name))), wa = s.watching.filter((w) => ok(w.name));
   const parts = [];
-  for (const x of mp) parts.push(sec("Landscape map", "") + `<div class="pl-map"><div style="flex:1"><b>Competitive landscape map</b><div class="muted">${records(x.o)}</div></div><div class="pl-acts">${open(x.o)}${update(x.o)}</div></div>`);
+  for (const x of mp) parts.push(sec("Landscape map", "") + `<div class="pl-map"><div style="flex:1"><b>Competitive landscape map</b> <span class="pl-dot ${x.o.stale ? "stale" : "fresh"}"></span><span class="muted">${x.o.stale ? "stale" : "current"}</span><div class="muted">${records(x.o)}</div></div><div class="pl-acts">${open(x.o)}${update(x.o)}</div></div>`);
   if (pr.length) parts.push(sec("Primary competitors", pr.length) + `<div class="pl-primary">${pr.map(card).join("")}</div>`);
   if (ot.length) parts.push(sec("Other competitors", ot.length) + ot.map(other).join(""));
   if (wa.length) parts.push(sec("Watching, not yet tracked", wa.length) + wa.slice(0, 3).map(watch).join("") + (wa.length > 3 ? `<details class="pl-more"><summary class="muted">Show all ${wa.length - 3} more</summary>${wa.slice(3).map(watch).join("")}</details>` : ""));

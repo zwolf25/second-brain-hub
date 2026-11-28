@@ -37,13 +37,13 @@ jobs:
             target: ""
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -61,7 +61,7 @@ jobs:
             echo NOTES_EOF
           } >> "$GITHUB_OUTPUT"
 
-      - uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -74,7 +74,7 @@ jobs:
           releaseDraft: false
           prerelease: false
           # Each platform job would write latest.json and race the others (0.21.4 lost the arm64 entry). The manifest job below writes it once.
-          includeUpdaterJson: false
+          uploadUpdaterJson: false
 
   # Runs after every platform has uploaded its signed installer. Writes latest.json once,
   # so it lists all platforms (BACKLOG TD-16). Fails the run if any platform is missing.
@@ -82,7 +82,7 @@ jobs:
     needs: release
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Write and upload latest.json
         env:

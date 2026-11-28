@@ -27,6 +27,8 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 ## Done
 | ID | Item | Release |
 |----|------|---------|
+| F-20 | Landscape map status dot | 0.22.1 |
+| TD-19 | Dependency updates (Dependabot #1-#8) | 0.22.1 |
 | — | Subscribers page | 0.22.0 |
 | TD-18 | Updater setting fix (`includeUpdaterJson`) and 0.21.5 CHANGELOG correction | 0.22.0 |
 | — | Confirmation dialog after Transcripts Move | 0.8.3 |

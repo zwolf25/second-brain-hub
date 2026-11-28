@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.22.1
+- **Landscape map status (BACKLOG F-20).** The Market Intel > Competitive map row now shows the red "stale" or green "current" dot, as the other competitor rows do. Display only (`compHtml` in `main.js`).
+- **Dependencies (BACKLOG TD-19, Dependabot #1-#8).** `actions/checkout` and `actions/setup-node` to v7; `tauri-action` to v1; `notify` 6 to 8 with `notify-debouncer-mini` 0.4 to 0.7 (they only work together); `pulldown-cmark` 0.12 to 0.13; `sha2` 0.10 to 0.11; `tauri-plugin-opener` 2.7.3, Rust and npm. No source changes were needed.
+- **`tauri-action` v1** renames the updater input back to `uploadUpdaterJson` (set to `false`; the 0.22.0 name would now be ignored) and adds the version to the Mac `.app.tar.gz` names. `make-updater-manifest.mjs` matches the end of each name, so it is unchanged. New tests cover both.
+- **Checked:** all tests; a new test that a real file write reaches the watcher; 4,700 shared-vault Markdown files render to identical HTML with the old and new `pulldown-cmark`.
+- **Not verified:** the app was not looked at (the new dot, live folder watching, opening links with the new opener plugin); Windows beyond CI. The `tauri-action` upgrade is first exercised by this release.
+
 ## 0.22.0
 - **Subscribers page (☰ > Subscribers, ⌘7).** The shared vault's account records were hard to browse: not in search, and one file per account. The page shows four overview cards (industry, segment, health range, risk level) that follow the filters and act as filter toggles, search by name, parent or ID, a Filter drawer with sort, and 50 rows at a time. Opening a row shows the record in the viewer, read-only, because the sync overwrites edits. It shows no churn totals.
 - **Data handling.** `list_subscribers` reads `subscribers/data/*.json` and returns slim rows only: no contacts, users, notes or emails. `subscriber_record(id)` accepts digits only, finds the file ending ` - <id>.md` and cuts any `## Raw data` section. The new page and commands add nothing to the search index, logs or audit events. Rows stay in memory until Refresh.

@@ -59,3 +59,12 @@ test("ignores non-updater signatures", () => {
   const m = buildManifest({ files, repo: REPO, version: V, notes: "", pubDate: "x" });
   assert.ok(!Object.values(m.platforms).some((p) => p.signature === "IGNORED"));
 });
+
+test("matches the versioned Mac bundle names tauri-action v1 uploads", () => {
+  const files = Object.fromEntries(
+    Object.entries(sigsOnly(fullRelease())).map(([n, v]) => [n.replace(/Hub_(aarch64|x64)\.app/, "Hub_0.21.5_$1.app"), v]),
+  );
+  const m = buildManifest({ files, repo: REPO, version: V, notes: "", pubDate: "x" });
+  assert.ok(m.platforms["darwin-aarch64"].url.endsWith("/Second.Brain.Hub_0.21.5_aarch64.app.tar.gz"));
+  assert.ok(m.platforms["darwin-x86_64"].url.endsWith("/Second.Brain.Hub_0.21.5_x64.app.tar.gz"));
+});
