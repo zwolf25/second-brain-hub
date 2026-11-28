@@ -27,6 +27,8 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 ## Done
 | ID | Item | Release |
 |----|------|---------|
+| — | Subscribers page | 0.22.0 |
+| TD-18 | Updater setting fix (`includeUpdaterJson`) and 0.21.5 CHANGELOG correction | 0.22.0 |
 | — | Confirmation dialog after Transcripts Move | 0.8.3 |
 | — | Hourly app-update check (was launch-only) | 0.8.4 |
 | — | "Moved to <folder>" badge on moved transcripts | 0.8.5 |

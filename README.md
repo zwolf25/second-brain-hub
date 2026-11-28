@@ -16,6 +16,7 @@ npx tauri dev
 
 ```sh
 node --check src/main.js
+node --check src/subscribers.js
 node --test src/lib.test.js scripts/*.test.mjs
 cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml

@@ -25,6 +25,7 @@ Status: shipping; current version in `package.json`. Keyword search, Raw/Inbox/s
 | `watcher.rs` | Debounced (400ms) filesystem watch, triggers a full reindex (vault) or recount (raw/inbox) on any change — generic over which folder it's watching |
 | `logging.rs` | Rolling daily log file, 7-day retention pruning, panic hook that logs crashes to the same file |
 | `skills.rs` | Walks the shared vault's `skills-repo` for every `SKILL.md`, parses name/description/mtime for the Skills catalog (§14) |
+| `subscribers.rs` | Subscribers page data (0.22.0): slim rows from the shared vault's `subscribers/data/*.json`, and one record as HTML (§6) |
 | `render.rs` | Markdown to HTML for the viewer (`pulldown-cmark`): wikilinks, raw HTML shown as text (`sanitize_event`), `read_for_edit`/`write_for_edit` (§13) |
 | `graph.rs` | Wikilink resolution, backlinks, the Neural Map graph, and `link_health` (dead links + orphans, 0.15.0; Map page "Link health" tab) |
 | `onedrive.rs` | OneDrive health probe (0.18.0): process, sign-in, folder, and on macOS the sync-DB pending count plus an upload canary in the user's inbox folder. `evaluate` (pure) maps inputs to issues with fix steps; `probe` gathers them; polled every 5 min from `lib.rs`, event `onedrive-status`; the first red check of an episode also sends an OS notification (`tauri-plugin-notification`, 0.21.0). Windows is limited (no canary). UI: header pill, ☰ dot, OneDrive page, Search banner, Settings row |
@@ -110,6 +111,11 @@ Colours: `src/styles.css` defines tokens in a light `:root` and one dark `:root`
 `get_pipeline` also returns `paths` (output name to markdown file, only if it exists: Win/Loss/Churn report, `pmds/<slug>/PMD.md`, `competitors/<X>/battlecard.md`, landscape map) and `assignments` (PM/PMM per PMD slug from the owner-maintained `pmds/_assignments.json`, built from Confluence page 1067024572; `check: true` means the mapping needs confirming). The frontend opens a row on double-click (`data-doc`) and reveals its folder with `revealItemInDir`. Opens (button or double-click) bump the `hub_intel_opened` usage counter.
 
 Competitive tab (0.21.3): four sections, in order. Landscape map (own row); Primary competitors (larger cards; `competitor_profiles` in the status JSON, keyed by display name, with `folder`, `primary`, `verticals`, `geos`, `aliases`, and `win_loss`/`churn` counts); Other competitors (stale rows first, then added-not-researched rows with Run research, then current rows); Watching, not yet tracked (`competitors_watch` items, Promote opens Claude with a prompt to set the proposal to `added` per `queue-triage.md`; the Hub never edits a proposal). Counts: tab and menu badge = stale cards + added + watch items meeting the add criterion (`lib.js` `compTabCount`, `compActionCount`). Profiles and the `_watch_mentions` overrides come from `competitors/competitor-profiles.json` in the vault.
+
+### Subscribers page (0.22.0)
+`subscribers.rs`: `list_subscribers` reads `<shared root>/subscribers/data/*.json` off the UI thread, skipping names that start with `.` or `_`. A file that cannot be read is skipped and counted, and the page shows the count. Rows are slim (no contacts, users, notes or emails); missing numbers stay missing, never 0. Industry and account manager prefer the `gainsight_cs` block; placeholder CSM values are blank. `subscriber_record(id)` accepts digits only, finds the file ending ` - <id>.md`, cuts `## Raw data` and renders it through `render.rs`. The new page and commands add nothing to the search index, logs or audit events.
+
+`subscribers.js` holds the page; filtering, sorting and overview counts are pure functions in `lib.js`. Rows are kept in memory until the header Refresh. In `openInViewer`, a record opened from this page (including Back through wikilink history) renders through `subscriber_record` and hides Edit, because the sync that writes the records would overwrite edits.
 
 ## 7. Logging & crash capture
 

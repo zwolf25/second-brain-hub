@@ -74,7 +74,7 @@ jobs:
           releaseDraft: false
           prerelease: false
           # Each platform job would write latest.json and race the others (0.21.4 lost the arm64 entry). The manifest job below writes it once.
-          uploadUpdaterJson: 'false'
+          includeUpdaterJson: false
 
   # Runs after every platform has uploaded its signed installer. Writes latest.json once,
   # so it lists all platforms (BACKLOG TD-16). Fails the run if any platform is missing.

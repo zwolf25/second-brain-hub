@@ -32,6 +32,7 @@
         <a id="skills-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>Skills<span class="nav-tag hidden"></span><kbd>⌘3</kbd></a>
         <a id="map-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg>Neural Map<kbd>⌘4</kbd></a>
         <a id="pipeline-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h6"/></svg>Market Intel<span class="nav-tag hidden"></span><kbd>⌘6</kbd></a>
+        <a id="subscribers-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Subscribers<kbd>⌘7</kbd></a>
         <a id="onedrive-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>OneDrive<span class="nav-tag hidden"></span><kbd>⌘5</kbd></a>
         <hr />
         <a id="settings-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>Settings<kbd>⌘,</kbd></a>
@@ -283,6 +284,39 @@
             </div>
           </aside>
         </div>
+      </section>
+
+      <!-- Subscribers: portfolio overview and account list from the shared vault's subscribers/data. Read-only. -->
+      <section id="subscribers-view" class="skills-view hidden">
+        <div id="sub-page" class="sb-page">
+          <p id="sub-loading" class="muted hidden">Loading subscriber records…</p>
+          <div id="sub-unset" class="sb-empty hidden">
+            <p><strong>Subscriber records were not found.</strong></p>
+            <p>Open Settings and choose the shared Second Brain's raw folder, then press Refresh. Records are read from the <code>subscribers</code> folder beside it.</p>
+            <button id="sub-settings" type="button" class="topbar-btn">Open Settings</button>
+          </div>
+          <div id="sub-body" class="hidden">
+            <p id="sub-note" class="sb-note"></p>
+            <div id="sub-over" class="sb-over"></div>
+            <div class="sb-search">
+              <input id="sub-q" type="search" placeholder="Search by name, parent account or ID…" aria-label="Search subscribers" autocomplete="off" spellcheck="false" />
+              <button id="sub-fbtn" type="button" class="topbar-btn" aria-haspopup="dialog">Filter <span id="sub-fcount" class="filter-count hidden"></span></button>
+            </div>
+            <div id="sub-chips" class="filter-chips hidden"></div>
+            <p id="sub-count" class="sb-note" aria-live="polite"></p>
+            <div id="sub-list"></div>
+            <button id="sub-more" type="button" class="topbar-btn hidden"></button>
+          </div>
+        </div>
+        <div id="sub-scrim" class="filter-scrim hidden"></div>
+        <aside id="sub-drawer" class="filter-drawer hidden" role="dialog" aria-label="Subscriber filters">
+          <div class="filter-head"><strong>Filters</strong><button id="sub-fclose" class="filter-x" type="button" aria-label="Close filters">×</button></div>
+          <div id="sub-fbody" class="filter-body"></div>
+          <div class="filter-foot">
+            <button id="sub-reset" class="topbar-btn" type="button">Reset</button>
+            <button id="sub-apply" class="topbar-btn filter-apply" type="button">Apply</button>
+          </div>
+        </aside>
       </section>
 
       <!-- OneDrive Heartbeat: what is wrong and what to do. The header Refresh re-runs the check. -->

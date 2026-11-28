@@ -2,6 +2,14 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.22.0
+- **Subscribers page (☰ > Subscribers, ⌘7).** The shared vault's account records were hard to browse: not in search, and one file per account. The page shows four overview cards (industry, segment, health range, risk level) that follow the filters and act as filter toggles, search by name, parent or ID, a Filter drawer with sort, and 50 rows at a time. Opening a row shows the record in the viewer, read-only, because the sync overwrites edits. It shows no churn totals.
+- **Data handling.** `list_subscribers` reads `subscribers/data/*.json` and returns slim rows only: no contacts, users, notes or emails. `subscriber_record(id)` accepts digits only, finds the file ending ` - <id>.md` and cuts any `## Raw data` section. The new page and commands add nothing to the search index, logs or audit events. Rows stay in memory until Refresh.
+- Code: `src-tauri/src/subscribers.rs` (3 tests), `src/subscribers.js`, pure filter, sort and count functions in `lib.js` (tested), wiring in `main.js`. CI now also runs `node --check src/subscribers.js`.
+- **Checked:** the Rust layer against the real vault: 879 rows, none skipped, about 1 s with files already local; all 879 records open; 5 rows matched their records, including a churned and a downsold account. The page was looked over in a local test build and accepted; which smoke-checklist items were covered was not recorded.
+- **Not verified:** first load with OneDrive cloud-only files; Windows.
+- **Updater setting fix (BACKLOG TD-18).** `build.yml` now uses `includeUpdaterJson: false`. **Correction to 0.21.5:** that entry said `tauri-action` skips the manifest. It did not: `uploadUpdaterJson` is not an input of the action, so it was ignored. Each platform job still uploaded `latest.json`, and the `manifest` job then overwrote it.
+
 ## 0.21.6
 - **Colour tokens (BACKLOG TD-17).** Each rule had its own dark override, so dark mode drifted. `src/styles.css` now defines colour tokens once in a light `:root` and one dark `:root`; colours that are the same in both modes stay literal. Fixed in dark mode: white borders on backlinks, salmon text on error toasts, an unstyled green "promote" pill, grey text that never switched, a hidden primary-card top stripe. Some near-identical greys are merged in both modes. Checked by comparing computed styles for 296 selectors before and after in headless Chromium. The Neural Map canvas colours in `main.js` are unchanged.
 - **Queue Process buttons say what to do.** They sent only the bare skill name. `queuePrompt` in `lib.js` adds instructions per queue.

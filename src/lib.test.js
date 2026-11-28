@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
+import { subRows, subCounts, subOptions, subChips, subDefaults, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -263,4 +263,39 @@ import { showName } from "./lib.js";
 test("showName fixes EcoTrak capitals and leaves other names alone", () => {
   assert.equal(showName("Ecotrak"), "EcoTrak");
   assert.equal(showName("Corrigo"), "Corrigo");
+});
+
+const subSample = [
+  { id: "1", name: "Beta", parent: "Acme Group", industry: "Retail", health: 80, arr: 200000, renewal: "2026-12-15", scm2: true },
+  { id: "2", name: "Alpha", industry: "Retail", segment: "SMB", health: 40, arr: null, renewal: "2026-01-01", scm2: false },
+  { id: "3", name: "Gamma", industry: null, health: null, arr: 900000, renewal: null },
+];
+const subIds = (state, query = "") => subRows(subSample, { ...subDefaults(), ...state }, query, "2026-11-28").map((r) => r.id).join("");
+
+test("subRows combines filters and search", () => {
+  assert.equal(subIds({}), "213");
+  assert.equal(subIds({ f: { industry: "Retail", health: "70–100" } }), "1");
+  assert.equal(subIds({ f: { industry: "Not set" } }), "3");
+  assert.equal(subIds({ f: { scm2: "No" } }), "2");
+  assert.equal(subIds({ f: { window: "Past" } }), "2");
+  assert.equal(subIds({ f: { window: "Next 90 days" } }), "1");
+  assert.equal(subIds({ min: "100", max: "500" }), "1");
+  assert.equal(subIds({}, "acme"), "1");
+});
+
+test("subRows keeps missing values last in either direction", () => {
+  assert.equal(subIds({ sort: "arr" }), "312");
+  assert.equal(subIds({ sort: "health" }), "213");
+  assert.equal(subIds({ sort: "renewal" }), "213");
+});
+
+test("sub overview counts, options, chips and formats", () => {
+  assert.deepEqual(subCounts(subSample, "industry"), [["Retail", 2], ["Not set", 1]]);
+  assert.deepEqual(subCounts(subSample, "health", ["70–100", "50–69", "Under 50", "No score"]), [["70–100", 1], ["Under 50", 1], ["No score", 1]]);
+  assert.deepEqual(subOptions(subSample, "segment"), ["SMB", "Not set"]);
+  assert.deepEqual(subChips(subDefaults()), []);
+  assert.deepEqual(subChips({ f: { churn: "Churned" }, min: "10", max: "", sort: "arr" }).map((c) => c[1]), ["Churn status: Churned", "ARR: $10k to any", "Sort: ARR: highest first"]);
+  assert.equal(subDay("2026-08-09"), "August 9, 2026");
+  assert.equal(subDay(null), "—");
+  assert.deepEqual([subMoney(null), subMoney(0), subMoney(257000), subMoney(1500000)], ["—", "$0", "$257k", "$1.5M"]);
 });

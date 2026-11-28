@@ -35,7 +35,7 @@ pub fn render_file(path: &Path) -> Result<RenderedDoc> {
     Ok(RenderedDoc { html: html_out, title: parsed.title, source_path: path.to_string_lossy().to_string() })
 }
 
-fn markdown_to_html(body: &str) -> String {
+pub(crate) fn markdown_to_html(body: &str) -> String {
     let mut options = Options::empty();
     options.insert(Options::ENABLE_TABLES);
     options.insert(Options::ENABLE_FOOTNOTES);

@@ -14,6 +14,7 @@ mod plugins;
 mod render;
 mod search;
 mod skills;
+mod subscribers;
 mod transcripts;
 mod watcher;
 
@@ -923,6 +924,19 @@ fn get_pipeline(state: State<Arc<AppState>>) -> Option<pipeline::PipelineData> {
     shared_root(&state).map(|r| pipeline::load(&r))
 }
 
+/// Reads ~900 files, so it runs off the UI thread. The page keeps the result until Refresh.
+#[tauri::command]
+async fn list_subscribers(state: State<'_, Arc<AppState>>) -> Result<subscribers::List, String> {
+    let Some(root) = shared_root(&state) else { return Ok(Default::default()) };
+    tauri::async_runtime::spawn_blocking(move || subscribers::list(&root.join("subscribers"))).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn subscriber_record(state: State<Arc<AppState>>, id: String) -> Result<render::RenderedDoc, String> {
+    let root = shared_root(&state).ok_or("shared vault not set")?;
+    subscribers::record(&root.join("subscribers"), &id).map_err(|e| e.to_string())
+}
+
 /// Manual header Refresh on Market Intel only. False: not the owner's machine, so nothing ran.
 #[tauri::command]
 async fn recheck_pipeline(state: State<'_, Arc<AppState>>) -> Result<bool, String> {
@@ -1198,6 +1212,7 @@ pub fn run() {
             can_edit_markdown,
             get_link_health,
             get_pipeline, recheck_pipeline, get_claim_name,
+            list_subscribers, subscriber_record,
             set_voc_marker,
             read_for_edit,
             write_for_edit,

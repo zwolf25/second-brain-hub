@@ -1,3 +1,4 @@
+import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
 import { STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName } from "./lib.js";
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
@@ -16,6 +17,7 @@ const skillsView = document.querySelector("#skills-view");
 const transcriptsView = document.querySelector("#transcripts-view");
 const onedriveView = document.querySelector("#onedrive-view");
 const pipelineView = document.querySelector("#pipeline-view");
+const subscribersView = document.querySelector("#subscribers-view");
 const onboardingError = document.querySelector("#onboarding-error");
 const searchInput = document.querySelector("#search-input");
 const statusEl = document.querySelector("#status");
@@ -221,8 +223,8 @@ openOsDefaultSettingsBtn.addEventListener("click", () => {
 
 // Every top-level section toggles through this one helper instead of each
 // show*View() hand-repeating a `classList` line per sibling section.
-const VIEWS = { onboarding, search: searchView, viewer: viewerView, map: mapView, skills: skillsView, transcripts: transcriptsView, onedrive: onedriveView, pipeline: pipelineView };
-const VIEW_TITLES = { onboarding: "Settings", search: "Search", map: "Neural Map", skills: "Skills", transcripts: "Transcripts", onedrive: "OneDrive Heartbeat", pipeline: "Market Intelligence Pipeline" };
+const VIEWS = { onboarding, search: searchView, viewer: viewerView, map: mapView, skills: skillsView, transcripts: transcriptsView, onedrive: onedriveView, pipeline: pipelineView, subscribers: subscribersView };
+const VIEW_TITLES = { onboarding: "Settings", search: "Search", map: "Neural Map", skills: "Skills", transcripts: "Transcripts", onedrive: "OneDrive Heartbeat", pipeline: "Market Intelligence Pipeline", subscribers: "Subscribers" };
 let currentView = "search";
 let hasVault = false;
 function showView(name) {
@@ -917,9 +919,12 @@ async function openInViewer(path, returnTo = "search", opts = {}) {
   if (!opts.keepHistory && /[\\/]wikis[\\/]/.test(path)) invoke("audit_count", { field: "hub_wikis_opened" }).catch(() => {});
   viewerReturnTo = returnTo;
   if (!opts.keepHistory) viewerHistory = [];
+  // A record opened from Subscribers renders through subscriber_record (strips raw data) and is read-only:
+  // the sync overwrites edits.
+  const subId = returnTo === "subscribers" ? opts.subscriberId ?? path?.match(/[\\/]subscribers[\\/][^\\/]* - (\d+)\.md$/)?.[1] : undefined;
   let doc;
   try {
-    doc = await invoke("render_markdown", { path });
+    doc = subId ? await invoke("subscriber_record", { id: subId }) : await invoke("render_markdown", { path });
   } catch (e) {
     notifyError(`Couldn't open file:\n${path}\n\n${e}`);
     return;
@@ -942,7 +947,7 @@ async function openInViewer(path, returnTo = "search", opts = {}) {
   }
 
   exitEdit();
-  viewerEditBtn.classList.toggle("hidden", !(await invoke("can_edit_markdown", { path: doc.source_path })));
+  viewerEditBtn.classList.toggle("hidden", !!subId || !(await invoke("can_edit_markdown", { path: doc.source_path })));
   await renderBacklinks(doc.source_path);
   showViewer();
   viewerContentEl.scrollTop = 0;
@@ -1939,7 +1944,7 @@ document.querySelector("#search-btn").addEventListener("click", showSearchView);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") toggleMenu(false);
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !hasVault) return;
-  const views = { search: showSearchView, transcripts: showTranscriptsView, skills: showSkillsView, map: showMapView, onedrive: showOneDriveView, pipeline: showPipelineView, settings: showSettingsView };
+  const views = { search: showSearchView, transcripts: showTranscriptsView, skills: showSkillsView, map: showMapView, onedrive: showOneDriveView, pipeline: showPipelineView, subscribers: showSubscribersView, settings: showSettingsView };
   const go = views[NAV_KEYS[e.key]];
   if (!go || (go === showTranscriptsView && document.querySelector("#transcripts-btn").classList.contains("hidden"))) return;
   e.preventDefault();
@@ -2139,6 +2144,8 @@ window.addEventListener("DOMContentLoaded", async () => {
   invoke("refresh_onedrive_status").then(renderOneDrive).catch(() => {});
   document.querySelector("#onedrive-badge").addEventListener("click", showOneDriveView);
   document.querySelector("#pipeline-badge").addEventListener("click", showPipelineView);
+  initSubscribers({ invoke, showView, toggleMenu, notifyError, openSettings: showSettingsView, openRecord: (id) => openInViewer(null, "subscribers", { subscriberId: id }) });
+  document.querySelector("#subscribers-btn").addEventListener("click", showSubscribersView);
   const preloadPipeline = () => invoke("get_pipeline").then((d) => { plData = d; renderPipelineBadge(); }).catch(() => {});
   preloadPipeline();
   setInterval(preloadPipeline, 60 * 60 * 1000);
@@ -2196,6 +2203,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     invoke("reindex_now");
     if (!pipelineView.classList.contains("hidden")) recheckPipeline(); // header Refresh also rechecks Market Intel
     else preloadPipeline(); // and the sidebar badge, which otherwise waits for the hourly reload
+    refreshSubscribers(!subscribersView.classList.contains("hidden"));
     if (!document.querySelector("#onedrive-view").classList.contains("hidden")) refreshOneDrive({ manual: true }); // and re-checks OneDrive
     invoke("refresh_plugin_drift").then(renderSkillsBadge);
     renderLinkHealth(); // reads the wikis folder directly, so it also updates the tab's count badge
@@ -2265,7 +2273,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (!(await confirmLeaveEdit())) return;
     exitEdit();
     if (viewerHistory.length) return openInViewer(viewerHistory.pop(), viewerReturnTo, { keepHistory: true });
-    if (viewerReturnTo === "pipeline") showPipelineView();
+    if (viewerReturnTo === "subscribers") backToSubscribers();
+    else if (viewerReturnTo === "pipeline") showPipelineView();
     else if (viewerReturnTo === "map") showMapView();
     else if (viewerReturnTo === "transcripts") {
       // List DOM is untouched while the viewer is up, so selection/filters survive; only scroll resets.

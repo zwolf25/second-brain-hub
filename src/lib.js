@@ -180,7 +180,7 @@ export function updateErrorText(e) {
 }
 
 // ⌘/Ctrl + key -> page. The `<kbd>` hints in index.html must list exactly these keys (lib.test.js checks it).
-export const NAV_KEYS = { 1: "search", 2: "transcripts", 3: "skills", 4: "map", 5: "onedrive", 6: "pipeline", ",": "settings" };
+export const NAV_KEYS = { 1: "search", 2: "transcripts", 3: "skills", 4: "map", 5: "onedrive", 6: "pipeline", 7: "subscribers", ",": "settings" };
 
 // Number on the Market Intel menu row: items waiting in queues plus stale outputs.
 // Market Intel status line. `note` is the last manual Refresh: "checking", "failed", "owner" (not this machine) or "".
@@ -272,3 +272,86 @@ export function planSearch(outputs, query, tab, assignments = {}) {
   };
   return outputs.filter((o) => words.every((w) => hay(o).includes(w)));
 }
+
+// --- Subscribers page: filtering, sorting and overview counts over the slim rows from `list_subscribers`. ---
+export const SUB_PAGE = 50;
+export const SUB_HEALTH = ["70–100", "50–69", "Under 50", "No score"];
+export const SUB_WINDOWS = ["Past", "Next 90 days", "Next 180 days", "Next 365 days"];
+export const SUB_NONE = "Not set";
+export const subHealthBand = (h) => (h == null ? SUB_HEALTH[3] : h >= 70 ? SUB_HEALTH[0] : h >= 50 ? SUB_HEALTH[1] : SUB_HEALTH[2]);
+
+// Drawer selects, in order. `get` returns the value a row is filtered and counted by.
+export const SUB_FILTERS = [
+  ["industry", "Industry"], ["segment", "Segment"], ["stage", "Lifecycle stage"], ["churn", "Churn status"],
+  ["health", "Health range", (r) => subHealthBand(r.health)], ["risk", "Risk level"], ["am", "Account manager"], ["csm", "CSM"],
+  ["phase", "Release phase"], ["scm2", "SCM 2.0", (r) => (r.scm2 == null ? null : r.scm2 ? "Yes" : "No")],
+  ["rstage", "Renewal stage"], ["window", "Renewal window"],
+].map(([key, label, get]) => ({ key, label, get: get ?? ((r) => r[key]) }));
+const subValue = (key, r) => SUB_FILTERS.find((f) => f.key === key).get(r) ?? SUB_NONE;
+
+// [key, label, direction]: one radio list with a fixed order each, as Search and VoC do.
+export const SUB_SORTS = [
+  ["name", "Name", 1], ["health", "Health: lowest first", 1], ["arr", "ARR: highest first", -1], ["renewal", "Renewal date: earliest first", 1],
+  ["locations", "Locations: most first", -1], ["wos", "Work orders: most first", -1], ["invoiced", "Invoiced: highest first", -1],
+  ["users", "Active users: most first", -1], ["tickets", "Open support tickets: most first", -1],
+];
+
+export const subDefaults = () => ({ f: {}, min: "", max: "", sort: "name" });
+
+// `today` and `renewal` are "YYYY-MM-DD"; both parse as UTC midnight, so the difference is whole days.
+function subInWindow(renewal, window, today) {
+  if (!renewal) return false;
+  const days = (Date.parse(renewal) - Date.parse(today)) / 864e5;
+  return window === "Past" ? days < 0 : days >= 0 && days <= Number(window.match(/\d+/)[0]);
+}
+
+/** state = subDefaults() shape; `min`/`max` are ARR in thousands. Returns a new filtered, sorted array. */
+export function subRows(rows, state, query, today) {
+  const q = query.trim().toLowerCase();
+  const [, , dir] = SUB_SORTS.find((s) => s[0] === state.sort) ?? SUB_SORTS[0];
+  const out = rows.filter((r) => {
+    if (q && !`${r.name} ${r.parent ?? ""} ${r.id}`.toLowerCase().includes(q)) return false;
+    for (const [key, want] of Object.entries(state.f)) {
+      if (key === "window" ? !subInWindow(r.renewal, want, today) : subValue(key, r) !== want) return false;
+    }
+    if (state.min !== "" && !(r.arr != null && r.arr >= state.min * 1000)) return false;
+    return state.max === "" || (r.arr != null && r.arr <= state.max * 1000);
+  });
+  const byName = (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+  return out.sort((a, b) => {
+    const x = a[state.sort], y = b[state.sort];
+    if (x == null || y == null) return (x == null) - (y == null) || byName(a, b); // missing always last
+    return (typeof x === "number" ? x - y : x.localeCompare(y)) * dir || byName(a, b);
+  });
+}
+
+/** [[value, count]] for one filter; `order` fixes the sequence, otherwise biggest first. */
+export function subCounts(rows, key, order) {
+  const counts = new Map();
+  for (const r of rows) counts.set(subValue(key, r), (counts.get(subValue(key, r)) ?? 0) + 1);
+  if (order) return order.filter((k) => counts.has(k)).map((k) => [k, counts.get(k)]);
+  return [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+export function subOptions(rows, key) {
+  if (key === "health") return SUB_HEALTH;
+  if (key === "window") return SUB_WINDOWS;
+  return [...new Set(rows.map((r) => subValue(key, r)))].sort((a, b) => (a === SUB_NONE) - (b === SUB_NONE) || a.localeCompare(b));
+}
+
+export function subChips(state) {
+  const chips = SUB_FILTERS.filter((f) => state.f[f.key]).map((f) => [f.key, `${f.label}: ${state.f[f.key]}`]);
+  const k = (v) => (v === "" ? "any" : `$${v}k`);
+  if (state.min !== "" || state.max !== "") chips.push(["arr", `ARR: ${k(state.min)} to ${k(state.max)}`]);
+  if (state.sort !== "name") chips.push(["sort", `Sort: ${SUB_SORTS.find((s) => s[0] === state.sort)[1]}`]);
+  return chips;
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+/** "2026-08-09" -> "August 9, 2026"; anything else unchanged, missing -> "—". */
+export function subDay(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v ?? "");
+  return m && MONTHS[m[2] - 1] ? `${MONTHS[m[2] - 1]} ${Number(m[3])}, ${m[1]}` : v || "—";
+}
+export const subShow = (v) => (v == null || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("en-US") : String(v));
+export const subMoney = (v) => (v == null ? "—" : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
