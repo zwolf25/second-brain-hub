@@ -290,7 +290,7 @@ fn sync_usage(app: &AppHandle) {
 /// Frontend usage counter. Counts only; the field is whitelisted so the UI cannot write arbitrary keys.
 #[tauri::command]
 fn audit_count(app: AppHandle, field: String) {
-    if matches!(field.as_str(), "hub_searches" | "hub_wikis_opened" | "hub_intel_opened") {
+    if matches!(field.as_str(), "hub_searches" | "hub_wikis_opened" | "hub_intel_opened" | "hub_subscribers_opened") {
         audit::bump(&app.state::<Arc<AppState>>().transcripts_dir, &field, 1);
     }
 }
@@ -555,20 +555,6 @@ fn stop_transcripts(state: State<Arc<AppState>>) -> Result<(), String> {
     *state.transcripts_watcher.lock_recover() = None;
     let mut cfg = state.config.lock_recover();
     cfg.transcripts_path = None;
-    config::save(&state.config_dir, &cfg).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn dismiss_transcripts(state: State<Arc<AppState>>) -> Result<(), String> {
-    let mut cfg = state.config.lock_recover();
-    cfg.transcripts_dismissed = true;
-    config::save(&state.config_dir, &cfg).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-fn set_show_transcripts_page(state: State<Arc<AppState>>, show: bool) -> Result<(), String> {
-    let mut cfg = state.config.lock_recover();
-    cfg.hide_transcripts_page = !show;
     config::save(&state.config_dir, &cfg).map_err(|e| e.to_string())
 }
 
@@ -1176,8 +1162,6 @@ pub fn run() {
             autodetect_transcripts,
             set_transcripts_path,
             stop_transcripts,
-            dismiss_transcripts,
-            set_show_transcripts_page,
             rescan_transcripts,
             get_transcripts,
             set_transcripts_hidden,

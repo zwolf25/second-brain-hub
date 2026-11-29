@@ -163,8 +163,8 @@ test("vocBuild mine keeps only rows claimed or requested by that person", () => 
 test("NAV_KEYS matches the <kbd> hints in index.html", async () => {
   const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
-  const hints = [...html.matchAll(/<kbd>⌘(.)<\/kbd>/g)].map((m) => m[1]).sort();
-  assert.deepEqual(hints, Object.keys(NAV_KEYS).sort());
+  const hints = [...html.matchAll(/<kbd>⌘(.)<\/kbd>/g)].map((m) => m[1]);
+  assert.deepEqual(hints, Object.keys(NAV_KEYS)); // same order: numbers follow the menu, top to bottom
 });
 
 test("pipelineBadgeCount adds queued items and stale outputs", () => {

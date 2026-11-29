@@ -179,8 +179,8 @@ export function updateErrorText(e) {
   return `Something went wrong while checking. Try again in a few minutes; if it keeps happening, tell the owner.\n(${m.slice(0, 160)})`;
 }
 
-// ⌘/Ctrl + key -> page. The `<kbd>` hints in index.html must list exactly these keys (lib.test.js checks it).
-export const NAV_KEYS = { 1: "search", 2: "transcripts", 3: "skills", 4: "map", 5: "onedrive", 6: "pipeline", 7: "subscribers", ",": "settings" };
+// ⌘/Ctrl + key -> page. The `<kbd>` hints in index.html must list exactly these keys, numbered in menu order (lib.test.js checks it).
+export const NAV_KEYS = { 1: "search", 2: "map", 3: "skills", 4: "subscribers", 5: "transcripts", 6: "pipeline", 7: "onedrive", ",": "settings" };
 
 // Number on the Market Intel menu row: items waiting in queues plus stale outputs.
 // Market Intel status line. `note` is the last manual Refresh: "checking", "failed", "owner" (not this machine) or "".

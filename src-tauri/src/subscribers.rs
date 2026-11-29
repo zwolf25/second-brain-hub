@@ -1,5 +1,5 @@
 //! Subscribers page data: slim list rows from `<shared>/subscribers/data/<id>.json`, and one record's
-//! readable markdown. Rows never carry contacts, users, notes or emails, and nothing here is logged or indexed.
+//! readable markdown. Rows never carry contacts, users, notes or emails, and nothing here is logged or indexed (the UI keeps a bare count of record opens).
 use anyhow::{bail, Context, Result};
 use serde::Serialize;
 use serde_json::Value;

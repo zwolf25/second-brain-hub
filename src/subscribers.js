@@ -1,4 +1,4 @@
-// Subscribers page. Rows stay in memory until the header Refresh; nothing from them is logged, stored or indexed.
+// Subscribers page. Rows stay in memory until the header Refresh; nothing from them is logged, stored or indexed (record opens are counted, number only).
 import { escapeHtml, SUB_PAGE, SUB_HEALTH, SUB_FILTERS, SUB_SORTS, subDefaults, subRows, subCounts, subOptions, subChips, subDay, subShow, subMoney } from "./lib.js";
 
 const $ = (s) => document.querySelector(s);

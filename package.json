@@ -1,10 +1,11 @@
 {
   "name": "second-brain-search",
   "private": true,
-  "version": "0.22.2",
+  "version": "0.22.3",
   "type": "module",
   "scripts": {
-    "tauri": "tauri"
+    "tauri": "tauri",
+    "test": "node --test src/lib.test.js scripts/make-updater-manifest.test.mjs scripts/guards.test.mjs"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

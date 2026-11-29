@@ -2,6 +2,15 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.22.3
+- **Why:** the Subscribers page (0.22.0) had no usage counter, so its time savings never reached the dashboard. An audit of the other pages found wikis opened through in-page links or "Linked from" were not counted.
+- **UI:** menu reordered to Search, Neural Map, Skills, Subscribers, Transcripts, Market Intel, OneDrive, Settings; ⌘1-⌘7 follow it (test enforces). "Show Transcripts page" setting, its command and `hide_transcripts_page` removed (old config key is ignored). Win/Loss/Churn and Subscribers Filter buttons get the Search icon. Claude header icon is now a one-colour inline SVG; the PNG is deleted.
+- **Cleanup:** removed the empty-state "Not now" button with `dismiss_transcripts` / `transcripts_dismissed`, and unused `tauri.svg` / `javascript.svg`; added `npm test` (same files as CI).
+- **Counters:** new `hub_subscribers_opened` (record opened from Subscribers; number only, no id or name), whitelisted in `audit_count`. `followLink` now bumps `hub_wikis_opened`; Back does not.
+- **Not counted, by design:** Skills Run and Market Intel Claude launches (the skill usage hook counts the skill), OneDrive page, Subscribers filtering and browsing, VoC claim/dismiss, folder and external links.
+- **Dashboard (outside this repo):** `hub_subscriber_open` baseline row (placeholder hours); `usage_report.py` ignores Hub versions too old to send a counter.
+- **Not verified:** counters and UI changes in an installed build (SMOKE-CHECKLIST 20, 26, 29, 37).
+
 ## 0.22.2
 - **Why:** OneDrive conflict copies in the shared vault. Of 40 removed on 2026-11-28, 15 were Hub canaries and 15 Hub transcript-audit heartbeats, both rewritten on a timer. The cause of the copies is unconfirmed (25 carried one collaborator's device ID, 11 another's); this cuts the Hub's synced writes and does not claim to fix that.
 - **Heartbeat (`audit.rs`):** rewritten only when a field other than `last_scan` changes, or `last_scan` is over 24 h old, unreadable or in the future. `last_scan` is now accurate to about a day (dashboard limit: 48 h).

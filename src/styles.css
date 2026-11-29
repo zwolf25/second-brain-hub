@@ -406,12 +406,6 @@ body {
   border-color: var(--alert-line);
 }
 
-.claude-icon {
-  width: 18px;
-  height: 18px;
-  display: block;
-}
-
 .results {
   list-style: none;
   margin: 0;

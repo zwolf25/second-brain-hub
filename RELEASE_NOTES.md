@@ -1,1 +1,1 @@
-The Hub now writes far less often to the shared Second Brain, to reduce OneDrive conflict copies. On Mac, its upload test file moves to a new "Second Brain Hub (upload test)" folder at the top of your own OneDrive; leave that folder in place.
+The menu has a new order, with shortcuts to match (Neural Map is now ⌘2 or Ctrl+2), and Transcripts is always listed. Usage counts for time-savings reporting now include subscriber records you open and wikis you reach through links (numbers only).

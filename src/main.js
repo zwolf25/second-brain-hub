@@ -123,7 +123,6 @@ const sharedRawSection = makePathSection({
 });
 
 const stopTranscriptsBtn = document.querySelector("#stop-transcripts-btn");
-const showTranscriptsPageBox = document.querySelector("#show-transcripts-page");
 const transcriptsSection = makePathSection({
   label: "a transcripts folder",
   statusEl: document.querySelector("#transcripts-status-msg"),
@@ -136,13 +135,11 @@ const transcriptsSection = makePathSection({
   onRefresh: async () => {
     const config = await invoke("get_config");
     stopTranscriptsBtn.classList.toggle("hidden", !config.transcripts_path);
-    showTranscriptsPageBox.checked = !config.hide_transcripts_page;
     autostartBox.checked = await invoke("get_autostart");
     autoRules = config.auto_rules ?? [];
   vocConsent = !!config.voc_consent;
     renderAutoRules();
     document.querySelector("#add-rule-btn").disabled = !config.transcripts_path;
-    applyTranscriptsNav(config);
   },
 });
 
@@ -165,11 +162,6 @@ stopTranscriptsBtn.addEventListener("click", async () => {
   if (!ok) return;
   await invoke("stop_transcripts");
   transcriptsSection.refresh();
-});
-
-showTranscriptsPageBox.addEventListener("change", async () => {
-  await invoke("set_show_transcripts_page", { show: showTranscriptsPageBox.checked });
-  applyTranscriptsNav(await invoke("get_config"));
 });
 
 async function updateBackButtonVisibility() {
@@ -276,13 +268,8 @@ const transcriptsDupsLabel = document.querySelector("#transcripts-dups-label");
 const transcriptsShowHidden = document.querySelector("#transcripts-show-hidden");
 const transcriptsOnlyMoved = document.querySelector("#transcripts-only-moved");
 const isMoved = (r) => r.moved_by === "manual" || r.moved_by === "auto";
-const transcriptsNotNowBtn = document.querySelector("#transcripts-notnow-btn");
 let transcriptRows = [];
 let transcriptsNoticeTimer = null;
-
-function applyTranscriptsNav(config) {
-  document.querySelector("#transcripts-btn").classList.toggle("hidden", !!config.hide_transcripts_page);
-}
 
 // Every failure goes through this (not alert()): same toast channel as successes, so errors look like the rest of the app.
 const notifyError = (msg) => toast(msg, { error: true });
@@ -438,7 +425,6 @@ async function loadTranscripts() {
   vocConsent = !!config.voc_consent;
   transcriptsEmpty.classList.toggle("hidden", configured);
   transcriptsList.classList.toggle("hidden", !configured);
-  transcriptsNotNowBtn.classList.toggle("hidden", !!config.transcripts_dismissed);
   document.querySelectorAll(".transcripts-toggle").forEach((el) => el.classList.toggle("hidden", !configured));
   if (!configured) {
     transcriptsStatus.textContent = "";
@@ -885,10 +871,6 @@ document.querySelector("#transcripts-setup-btn").addEventListener("click", async
   await loadTranscripts();
   transcriptsNotice("Converting transcripts…");
 });
-transcriptsNotNowBtn.addEventListener("click", async () => {
-  await invoke("dismiss_transcripts");
-  transcriptsNotNowBtn.classList.add("hidden");
-});
 
 // --- Markdown viewer (read-only) ---
 
@@ -929,6 +911,8 @@ async function openInViewer(path, returnTo = "search", opts = {}) {
     notifyError(`Couldn't open file:\n${path}\n\n${e}`);
     return;
   }
+  // Count only: no id or name. Back and re-renders (keepHistory) are not new opens.
+  if (subId && !opts.keepHistory) invoke("audit_count", { field: "hub_subscribers_opened" }).catch(() => {});
   currentViewerPath = doc.source_path;
   viewerTitleEl.textContent = doc.title;
   viewerContentEl.innerHTML = doc.html;
@@ -969,6 +953,7 @@ async function renderBacklinks(path) {
 }
 
 function followLink(path) {
+  if (/[\\/]wikis[\\/]/.test(path)) invoke("audit_count", { field: "hub_wikis_opened" }).catch(() => {});
   if (currentViewerPath) viewerHistory.push(currentViewerPath);
   openInViewer(path, viewerReturnTo, { keepHistory: true });
 }
@@ -1946,7 +1931,7 @@ document.addEventListener("keydown", (e) => {
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !hasVault) return;
   const views = { search: showSearchView, transcripts: showTranscriptsView, skills: showSkillsView, map: showMapView, onedrive: showOneDriveView, pipeline: showPipelineView, subscribers: showSubscribersView, settings: showSettingsView };
   const go = views[NAV_KEYS[e.key]];
-  if (!go || (go === showTranscriptsView && document.querySelector("#transcripts-btn").classList.contains("hidden"))) return;
+  if (!go) return;
   e.preventDefault();
   go();
 });
@@ -2210,7 +2195,6 @@ window.addEventListener("DOMContentLoaded", async () => {
   });
 
   document.querySelector("#transcripts-btn").addEventListener("click", showTranscriptsView);
-  invoke("get_config").then(applyTranscriptsNav);
   listen("transcripts-updated", () => {
     if (!transcriptsView.classList.contains("hidden")) loadTranscripts();
   });
@@ -2480,7 +2464,7 @@ function renderVoc() {
   const groups = vocBuild(all, { ...opts, type: plVocFilter });
   if (!box.querySelector("#voc-q")) {
     box.innerHTML = `<div class="pl-vh"><b>VoC backlog</b><span class="muted" id="voc-sub"></span></div>
-      <div class="pl-chips"><input id="voc-q" type="search" placeholder="Search account, rep, CSM, contact, reason, competitor..." value="${escapeHtml(plVocQuery)}"><button id="vf-btn" class="topbar-btn" type="button" aria-haspopup="dialog" title="Filter and sort the backlog">Filter <span id="vf-count" class="filter-count hidden"></span></button></div>
+      <div class="pl-chips"><input id="voc-q" type="search" placeholder="Search account, rep, CSM, contact, reason, competitor..." value="${escapeHtml(plVocQuery)}"><button id="vf-btn" class="topbar-btn" type="button" aria-haspopup="dialog" title="Filter and sort the backlog"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4" /></svg> Filter <span id="vf-count" class="filter-count hidden"></span></button></div>
       <div id="vf-chips" class="filter-chips hidden"></div>
       <div id="voc-next"></div><div id="voc-list"></div>`;
   }
