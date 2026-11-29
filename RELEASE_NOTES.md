@@ -1,1 +1,1 @@
-The Competitive landscape map on Market Intel now shows whether it is stale or current. Also updates the app's underlying components.
+The Hub now writes far less often to the shared Second Brain, to reduce OneDrive conflict copies. On Mac, its upload test file moves to a new "Second Brain Hub (upload test)" folder at the top of your own OneDrive; leave that folder in place.

@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const CANARY_NAME: &str = ".hub-onedrive-canary"; // distinct from the ZacAI Dashboard's own canary
+/// At the top of the user's own OneDrive, so teammates never sync it. Also the DB lookup key.
+const CANARY_DIR: &str = "Second Brain Hub (upload test)";
 const CANARY_REWRITE_AFTER: u64 = 900; // s: rewrite once the last write is confirmed
 const CANARY_RED_AFTER: u64 = 600; // s: write never reached the server
 
@@ -21,7 +23,7 @@ const ICON_PLACE: &str = "menu bar (top right)";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Canary {
-    /// No inbox folder or no DB on this platform: the upload test can't run.
+    /// No private OneDrive folder or no DB on this platform: the upload test can't run.
     Unavailable,
     Ok,
     /// Written recently, server revision not caught up yet.
@@ -306,7 +308,7 @@ fn pending_count(db: &Path) -> Option<u32> {
     sql(db, q)?.trim().parse().ok()
 }
 
-/// Every collaborator's inbox holds a file with this name, so match on the parent folder too.
+/// Other synced folders can hold a file with this name (old Hubs write it to inboxes), so match on the parent too.
 #[cfg(target_os = "macos")]
 fn canary_revision(db: &Path, owner: &str) -> Option<i64> {
     let owner = owner.replace('\'', "''");
@@ -331,11 +333,47 @@ fn dir_nonempty(p: &Path) -> bool {
     std::fs::read_dir(p).is_ok_and(|d| d.flatten().any(|e| !e.file_name().to_string_lossy().starts_with('.')))
 }
 
-/// Writes/reads the canary in the user's own inbox folder. Returns the state; never raises.
+/// The user's own OneDrive root under `cloud` (`~/Library/CloudStorage`). Shared libraries are synced by
+/// other people and consumer OneDrive isn't the work account. Prefers the root holding the vault;
+/// with several candidates and no such match, returns None rather than guess.
+fn private_root(cloud: &Path, vault: Option<&Path>) -> Option<PathBuf> {
+    let mut roots: Vec<PathBuf> = std::fs::read_dir(cloud)
+        .ok()?
+        .flatten()
+        .filter(|e| {
+            let n = e.file_name().to_string_lossy().into_owned();
+            n.starts_with("OneDrive-") && n != "OneDrive-Personal" && !n.contains("SharedLibraries")
+        })
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    if let Some(i) = roots.iter().position(|r| vault.is_some_and(|v| v.starts_with(r))) {
+        return Some(roots.swap_remove(i));
+    }
+    (roots.len() == 1).then(|| roots.remove(0))
+}
+
+/// Creates the private canary folder, then removes the canary that Hubs up to 0.22.1 left in the user's
+/// inbox. Only that exact file: conflict copies are left for the vault sweep.
+fn canary_dir(root: &Path, inbox: Option<&Path>) -> Option<PathBuf> {
+    let dir = root.join(CANARY_DIR);
+    if !dir.is_dir() {
+        std::fs::create_dir(&dir).ok()?;
+    }
+    if let Some(inbox) = inbox {
+        let _ = std::fs::remove_file(inbox.join(CANARY_NAME));
+    }
+    Some(dir)
+}
+
+/// Writes/reads the canary in the user's private canary folder. Returns the state; never raises.
 #[cfg(target_os = "macos")]
-fn probe_canary(inbox: Option<&Path>, db: Option<&Path>) -> Canary {
-    let (Some(inbox), Some(db)) = (inbox, db) else { return Canary::Unavailable };
-    let file = inbox.join(CANARY_NAME);
+fn probe_canary(vault: Option<&Path>, inbox: Option<&Path>, db: Option<&Path>) -> Canary {
+    let cloud = crate::config::dirs_home().map(|h| h.join("Library/CloudStorage"));
+    let (Some(dir), Some(db)) = (cloud.and_then(|c| private_root(&c, vault)).and_then(|r| canary_dir(&r, inbox)), db) else {
+        return Canary::Unavailable;
+    };
+    let file = dir.join(CANARY_NAME);
     let now = now_secs();
     let parsed = std::fs::read_to_string(&file).ok().and_then(|t| {
         let mut p = t.split_whitespace();
@@ -345,9 +383,9 @@ fn probe_canary(inbox: Option<&Path>, db: Option<&Path>) -> Canary {
         Some((ts, e)) => (Some(now.saturating_sub(ts)), Some(e)),
         None => (None, None),
     };
-    let current = inbox.file_name().and_then(|n| n.to_str()).and_then(|n| canary_revision(db, n));
+    let current = canary_revision(db, CANARY_DIR);
     let (state, rewrite) = canary_state(age, expected, current);
-    if rewrite && inbox.is_dir() {
+    if rewrite {
         let _ = std::fs::write(&file, format!("{now} {}\n", current.unwrap_or(0) + 1));
     }
     state
@@ -365,7 +403,7 @@ pub fn probe(vault: Option<&Path>, inbox: Option<&Path>) -> Status {
     #[cfg(target_os = "macos")]
     let (pending, canary, limited) = if running && signed_in {
         match sync_db() {
-            Some(db) => (pending_count(&db), probe_canary(inbox, Some(&db)), false),
+            Some(db) => (pending_count(&db), probe_canary(vault, inbox, Some(&db)), false),
             None => (None, Canary::Blind, false),
         }
     } else {
@@ -423,6 +461,44 @@ pub fn open_app() -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn private_root_never_picks_a_shared_or_consumer_onedrive() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cloud = tmp.path();
+        let mk = |n: &str| {
+            let p = cloud.join(n);
+            std::fs::create_dir_all(&p).unwrap();
+            p
+        };
+        let shared = mk("OneDrive-SharedLibraries-Acme");
+        mk("OneDrive-Personal");
+        mk("Dropbox");
+        assert_eq!(private_root(cloud, Some(&shared.join("Brain/wikis"))), None);
+        let own = mk("OneDrive-Acme");
+        assert_eq!(private_root(cloud, Some(&shared.join("Brain/wikis"))), Some(own.clone()));
+        let other = mk("OneDrive-Other");
+        assert_eq!(private_root(cloud, None), None, "two candidates: don't guess");
+        assert_eq!(private_root(cloud, Some(&other.join("Brain/wikis"))), Some(other));
+    }
+
+    #[test]
+    fn canary_dir_removes_only_the_old_inbox_canary() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (root, inbox) = (tmp.path().join("own"), tmp.path().join("inbox/me"));
+        std::fs::create_dir_all(&inbox).unwrap();
+        let keep = ["-LTLC7L5024.hub-onedrive-canary", "note.md"];
+        for n in keep.iter().chain([&CANARY_NAME]) {
+            std::fs::write(inbox.join(n), "x").unwrap();
+        }
+        assert_eq!(canary_dir(&root, Some(&inbox)), None);
+        assert!(inbox.join(CANARY_NAME).exists(), "old canary stays until the new folder exists");
+        std::fs::create_dir(&root).unwrap();
+        assert_eq!(canary_dir(&root, Some(&inbox)), Some(root.join(CANARY_DIR)));
+        assert!(!inbox.join(CANARY_NAME).exists());
+        assert!(keep.iter().all(|n| inbox.join(n).exists()));
+        assert!(canary_dir(&root, Some(&inbox)).is_some(), "repeat run is harmless");
+    }
 
     fn healthy() -> Inputs {
         Inputs { running: true, signed_in: true, folder_ok: true, pending: Some(0), canary: Canary::Ok, limited: false }
@@ -496,13 +572,12 @@ mod tests {
         assert!(pick_newest_db(&d.path().join("nope")).is_none());
     }
 
-    /// Manual: `cargo test live_probe -- --ignored --nocapture` prints this machine's real status (writes the canary into your own inbox folder).
+    /// Manual: `cargo test live_probe -- --ignored --nocapture` prints this machine's real status (writes the canary into your
+    /// private canary folder). Passes no inbox, so it never deletes an old inbox canary.
     #[test]
     #[ignore]
     fn live_probe() {
-        let inbox = crate::config::autodetect_inbox();
-        println!("inbox={inbox:?}");
-        let s = probe(None, inbox.as_deref());
+        let s = probe(None, None);
         println!("worst={} limited={}", s.worst, s.limited);
         for c in &s.checks {
             println!("[{}] {}", c.state, c.label);

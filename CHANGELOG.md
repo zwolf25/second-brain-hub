@@ -2,6 +2,14 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.22.2
+- **Why:** OneDrive conflict copies in the shared vault. Of 40 removed on 2026-11-28, 15 were Hub canaries and 15 Hub transcript-audit heartbeats, both rewritten on a timer. The cause of the copies is unconfirmed (25 carried one collaborator's device ID, 11 another's); this cuts the Hub's synced writes and does not claim to fix that.
+- **Heartbeat (`audit.rs`):** rewritten only when a field other than `last_scan` changes, or `last_scan` is over 24 h old, unreadable or in the future. `last_scan` is now accurate to about a day (dashboard limit: 48 h).
+- **Upload canary (`onedrive.rs`):** moved from `inbox/<slug>/` to `Second Brain Hub (upload test)/` at the top of the user's own OneDrive. Never a `SharedLibraries` or consumer OneDrive; with several work roots and none holding the vault, the upload test is skipped. Once the folder exists, each probe deletes the exact old `.hub-onedrive-canary` in the configured inbox; conflict copies are left alone. Trade-off: the test no longer proves upload access to the shared library.
+- **Housekeeping:** `package-lock.json` version, left at 0.22.0 by the last release, now matches. `live_probe` no longer takes the real inbox.
+- **Checked:** Rust and JS tests, clippy; on one Mac, a live probe went from "verifying" to "Upload test passed" against real OneDrive.
+- **Not verified:** the app was not looked at or run as an installed build; deleting a real old canary; other Macs' folder layouts; Windows beyond CI (no canary there); that conflict copies drop. A user with two Macs on different versions may see the old canary deleted and recreated until both update.
+
 ## 0.22.1
 - **Landscape map status (BACKLOG F-20).** The Market Intel > Competitive map row now shows the red "stale" or green "current" dot, as the other competitor rows do. Display only (`compHtml` in `main.js`).
 - **Dependencies (BACKLOG TD-19, Dependabot #1-#8).** `actions/checkout` and `actions/setup-node` to v7; `tauri-action` to v1; `notify` 6 to 8 with `notify-debouncer-mini` 0.4 to 0.7 (they only work together); `pulldown-cmark` 0.12 to 0.13; `sha2` 0.10 to 0.11; `tauri-plugin-opener` 2.7.3, Rust and npm. No source changes were needed.

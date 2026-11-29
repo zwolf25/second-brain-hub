@@ -12,6 +12,9 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 
 | # | ID | Type | Item | V | E | Score | Why / evidence |
 |---|----|------|------|---|---|-------|----------------|
+| 1 | TD-21 | Debt | **Check that conflict copies drop after 0.22.2.** Once Mac users have updated, run the vault's `vault-conflicts.py` and compare with the 40 removed on 2026-11-28. | 3 | 1 | 15 | Cause unconfirmed; 0.22.2 only cuts Hub writes. |
+| 7 | F-21 | Feature (new) | **Detect lost upload access to the shared vault.** The 0.22.2 canary tests the user's own OneDrive only. | 2 | 3 | 6 | Trade-off of the canary move; whether the pending-count check catches it is untested. |
+| 3 | TD-20 | Debt | **`notify` 9 and `notify-debouncer-mini` 0.8** (Dependabot #6, #8). Dependabot retargeted both PRs to newer versions once 0.22.1 shipped. Not reviewed. Take them together and run the watcher test. | 2 | 2 | 8 | `gh pr list` after 0.22.1. |
 | 4 | TD-6 | Debt | **Verify on Windows**: updater cycle, file watcher with OneDrive, `claude://` deep link, in-app editing (§12 items 0, 1, 2, 5), plus the 0.18.0 OneDrive probes (`tasklist`, `reg query`, no console flash) on a real Windows machine. Needs a Windows tester; builds already ship for it. | 4 | 4 | 8 | Listed as untested across §12; shipping unverified to Windows users. Two teammates were asked on 2026-11-01. |
 | 5 | F-17 | Feature (new) | **OneDrive download check:** detect remote-to-local stalls (teammates' changes not arriving) and a real upload test on Windows. Needs a scheduled writer on another machine, or a Windows sync-state source. | 3 | 4 | 6 | 0.18.0 monitors uploads on macOS only; a Windows machine reports process, sign-in and folder only. |
 | 8 | F-19 | Feature (new) | **Tray icon swap** (warning badge) while a OneDrive problem is open. Needs a second icon asset. | 2 | 2 | 8 | Planned as a nice-to-have in 0.18.0, not built; tooltip only. |
@@ -27,6 +30,7 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 ## Done
 | ID | Item | Release |
 |----|------|---------|
+| TD-22 | Fewer synced writes: heartbeat only on change or daily; upload canary moved to the user's own OneDrive | 0.22.2 |
 | F-20 | Landscape map status dot | 0.22.1 |
 | TD-19 | Dependency updates (Dependabot #1-#8) | 0.22.1 |
 | — | Subscribers page | 0.22.0 |

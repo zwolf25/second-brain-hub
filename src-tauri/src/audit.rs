@@ -74,9 +74,19 @@ pub struct Status {
     pub events_file: Option<String>,
 }
 
+/// An idle heartbeat is rewritten only this often. Must stay under the dashboard's 48 h stale-scan limit.
+const HEARTBEAT_REFRESH_SECS: u64 = 24 * 3600;
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+fn iso_at(secs: u64) -> String {
+    format!("{}T{:02}:{:02}:{:02}Z", crate::transcripts::date_from_days((secs / 86400) as i64), secs % 86400 / 3600, secs % 3600 / 60, secs % 60)
+}
+
 fn now_iso() -> String {
-    let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    format!("{}T{:02}:{:02}:{:02}Z", crate::transcripts::today_utc(), secs % 86400 / 3600, secs % 3600 / 60, secs % 60)
+    iso_at(now_secs())
 }
 
 impl Audit {
@@ -151,6 +161,8 @@ impl Audit {
     }
 
     /// Dashboard heartbeat: `last_log_write` survives scans that wrote nothing.
+    /// Written only when a field changes or `last_scan` is a day old: each rewrite of a synced file
+    /// is a chance for OneDrive to leave a conflict copy.
     pub fn heartbeat(&self, wrote: bool) -> Result<()> {
         let dir = self.root.join("heartbeat");
         std::fs::create_dir_all(&dir)?;
@@ -160,10 +172,17 @@ impl Audit {
         let last_write = if wrote { serde_json::Value::from(now.clone()) } else { prev.get("last_log_write").cloned().unwrap_or(serde_json::Value::Null) };
         let pending = self.pending_lines();
         let oldest = pending.first().and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok()).and_then(|v| v.get("ts").cloned());
-        let hb = serde_json::json!({
-            "user": self.slug, "last_scan": now, "last_log_write": last_write,
+        let mut hb = serde_json::json!({
+            "user": self.slug, "last_scan": prev.get("last_scan"), "last_log_write": last_write,
             "pending_flush": pending.len(), "oldest_pending_ts": oldest,
         });
+        // ISO timestamps order as text. A future `last_scan` (clock skew) counts as stale.
+        let cutoff = iso_at(now_secs().saturating_sub(HEARTBEAT_REFRESH_SECS));
+        let fresh = prev["last_scan"].as_str().is_some_and(|t| t > cutoff.as_str() && t <= now.as_str());
+        if fresh && hb == prev {
+            return Ok(());
+        }
+        hb["last_scan"] = now.into();
         std::fs::write(&path, serde_json::to_string_pretty(&hb)?).context("writing heartbeat")
     }
 
@@ -307,6 +326,35 @@ mod tests {
         let hb: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(sb.join("transcript-audit/heartbeat/zac-wolf.json")).unwrap()).unwrap();
         assert!(hb["last_log_write"].is_string(), "last write survives an idle scan");
         assert_eq!(hb["pending_flush"], 0);
+    }
+
+    #[test]
+    fn idle_heartbeat_is_rewritten_only_on_change_or_after_a_day() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::create_dir(tmp.path().join("sb")).unwrap();
+        let a = audit(tmp.path());
+        let path = tmp.path().join("sb/transcript-audit/heartbeat/zac-wolf.json");
+        let read = || -> serde_json::Value { serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap() };
+        let scanned_after_idle_beat = |t: &str| {
+            let mut hb = read();
+            hb["last_scan"] = t.into();
+            std::fs::write(&path, hb.to_string()).unwrap();
+            a.heartbeat(false).unwrap();
+            read()["last_scan"].as_str().unwrap().to_string()
+        };
+        a.heartbeat(false).unwrap();
+        let recent = iso_at(now_secs() - 3600);
+        assert_eq!(scanned_after_idle_beat(&recent), recent, "nothing changed: no write");
+        for stale in [iso_at(now_secs() - HEARTBEAT_REFRESH_SECS - 60), iso_at(now_secs() + 3600), "junk".into()] {
+            assert_ne!(scanned_after_idle_beat(&stale), stale, "{stale} must be rewritten");
+        }
+        let mut hb = read();
+        hb["last_scan"] = recent.clone().into();
+        std::fs::write(&path, hb.to_string()).unwrap();
+        a.queue(&[a.event("auto_other", &entry(), None, None, None)]).unwrap();
+        a.heartbeat(false).unwrap();
+        assert_eq!(read()["pending_flush"], 1, "a changed field writes at once");
+        assert_ne!(read()["last_scan"], recent.as_str());
     }
 
     #[test]
