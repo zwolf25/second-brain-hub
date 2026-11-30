@@ -1,6 +1,6 @@
 use anyhow::Result;
 use notify::RecursiveMode;
-use notify_debouncer_mini::{new_debouncer, DebounceEventResult, Debouncer};
+use notify_debouncer_mini::{new_debouncer, DebounceEventResult, DebouncedEventBatch, Debouncer};
 use std::path::Path;
 use std::time::Duration;
 
@@ -10,8 +10,9 @@ use std::time::Duration;
 pub fn start(vault_path: &Path, on_change: impl Fn() + Send + 'static) -> Result<Debouncer<notify::RecommendedWatcher>> {
     let mut debouncer = new_debouncer(Duration::from_millis(400), move |res: DebounceEventResult| {
         match res {
-            Ok(events) if !events.is_empty() => on_change(),
-            Ok(_) => {}
+            Ok(DebouncedEventBatch::Events(events)) if events.is_empty() => {}
+            // Includes Rescan (events may have been missed), so refresh.
+            Ok(_) => on_change(),
             Err(e) => tracing::warn!("file watcher error: {e}"),
         }
     })?;
