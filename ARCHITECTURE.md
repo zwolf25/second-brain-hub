@@ -22,7 +22,7 @@ Status: shipping; current version in `package.json`. Keyword search, Raw/Inbox/s
 | `index.rs` | tantivy schema definition, full vault walk + rebuild, index open. Includes a fuzzy-search round-trip test |
 | `search.rs` | Query construction (title/topics/body — exact-term, fuzzy, and phrase clauses, stopword-filtered; title and topics boosted highest), snippet generation, `SearchResult` shape returned to the frontend. Includes ranking-quality tests |
 | `counts.rs` | `count_unprocessed_raw` (missing `<!-- wiki-processed -->` marker) and `count_inbox_items` (`*.share.md` count) for the topbar heads-up badges. Includes a fixture-based unit test |
-| `watcher.rs` | Debounced (400ms) filesystem watch, triggers a full reindex (vault) or recount (raw/inbox) on any change — generic over which folder it's watching |
+| `watcher.rs` | Debounced (400ms) filesystem watch, triggers a full reindex (vault) or recount (raw/inbox) on any change, including a rescan signal (events may have been missed) — generic over which folder it's watching |
 | `logging.rs` | Rolling daily log file, 7-day retention pruning, panic hook that logs crashes to the same file |
 | `skills.rs` | Walks the shared vault's `skills-repo` for every `SKILL.md`, parses name/description/mtime for the Skills catalog (§14) |
 | `subscribers.rs` | Subscribers page data (0.22.0): slim rows from the shared vault's `subscribers/data/*.json`, and one record as HTML (§6) |

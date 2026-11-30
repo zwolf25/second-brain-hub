@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.22.4
+- **Why:** Dependabot opened `notify` 9 (#6) and `notify-debouncer-mini` 0.8 (#8) separately; each failed to compile alone. Replaced by one change (#9).
+- **`watcher.rs`:** handles `DebouncedEventBatch`. An empty event list is ignored; events, a rescan (events may have been missed) and any future variant refresh.
+- **`dependabot.yml`:** the two crates are grouped.
+- **Checked:** locally on macOS, 81 Rust tests passed (5 ignored), including the real-watcher test; 39 JS tests and clippy passed; PR checks passed.
+- **Not verified:** the installed app; a real rescan signal; file watching on OneDrive folders.
+
 ## 0.22.3
 - **Why:** the Subscribers page (0.22.0) had no usage counter, so its time savings never reached the dashboard. An audit of the other pages found wikis opened through in-page links or "Linked from" were not counted.
 - **UI:** menu reordered to Search, Neural Map, Skills, Subscribers, Transcripts, Market Intel, OneDrive, Settings; ⌘1-⌘7 follow it (test enforces). "Show Transcripts page" setting, its command and `hide_transcripts_page` removed (old config key is ignored). Win/Loss/Churn and Subscribers Filter buttons get the Search icon. Claude header icon is now a one-colour inline SVG; the PNG is deleted.
