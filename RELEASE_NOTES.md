@@ -1,1 +1,1 @@
-The menu has a new order, with shortcuts to match (Neural Map is now ⌘2 or Ctrl+2), and Transcripts is always listed. Usage counts for time-savings reporting now include subscriber records you open and wikis you reach through links (numbers only).
+Maintenance update: upgraded the components that watch your folders for changes.
