@@ -4,7 +4,7 @@ Per-release detail (why and how). `ARCHITECTURE.md` describes the current state;
 
 ## 0.22.5
 - **Why:** BACKLOG TD-23. Clears 7 of 9 Dependabot alerts: `zip` 4.6.1 to 9.9.0 (#7-#9, via the updater) and `rustls` 0.23.43 to 0.23.46 with `rustls-webpki` 0.103.17 (#3-#6). Assessed as low exposure (see BACKLOG review), taken to keep the updater current.
-- **Dependencies:** `tauri-plugin-updater` 2.14.1 (Rust and npm; also moves `minisign-verify` 0.2.5 to 0.3.0, the update signature check), `tauri-plugin-process` 2.4.0, `tauri-plugin-dialog` 2.8.4 (npm; Rust lock already current), `walkdir` 2.5.1, `tauri-plugin-fs` 2.7.1 (transitive). No source changes. Replaces Dependabot PRs #10-#13.
+- **Dependencies:** `tauri-plugin-updater` 2.14.1 (Rust and npm; also moves `minisign-verify` 0.2.5 to 0.3.0, the update signature check), `tauri-plugin-process` 2.4.0, `tauri-plugin-dialog` 2.8.4 (Rust crate and npm `~2.8.4`; npm 2.9.0 has no matching crate and the Tauri build refuses a mismatch), `walkdir` 2.5.1, `tauri-plugin-fs` 2.7.1 (transitive). No source changes. Replaces Dependabot PRs #10-#13.
 - **Not taken:** `tantivy` 0.27 (#14, TD-24): needs code changes. `lru` alert #2 and `glib` alert #1 stay open.
 - **Checked:** locally on macOS, `cargo clippy --all-targets` clean, 81 Rust tests passed (5 ignored), JS tests passed.
 - **Not verified:** the installed app; **a real update from a build with the new updater to a later one on Mac and Windows** (signature check changed; do this with the next release); Windows beyond CI.
