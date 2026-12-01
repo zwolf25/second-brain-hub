@@ -17,7 +17,6 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 | 7 | TD-28 | Debt | **Check `pending_stuck` against a real lost share and a real heavy sync.** The 60-minute limit is a guess. | 3 | 2 | 12 | Added with 0.22.6; unit-tested only. |
 | 9 | TD-24 | Debt | **`tantivy` 0.27 (PR #14)** needs code changes: Windows CI fails with 6 compile errors (`TopDocs` does not satisfy `Collector`, and follow-on errors). Its `lru` ^0.18.2 clears alert #2. macOS CI never got a runner. Also check that the search index rebuilds cleanly. | 1 | 3 | 3 | 2026-11-30 review below. |
 | 10 | TD-25 | Debt | **`glib` alert #1:** `glib` 0.18.5 is only in the Linux dependency tree, and no Linux build ships. Decide whether to dismiss it in GitHub as vulnerable code not used; revisit if Linux is added. | 1 | 1 | 5 | `cargo tree`: absent for aarch64 Mac and x64 Windows. |
-| 1 | TD-26 | Debt | **Verify the 0.22.5 updater on a real update**: install 0.22.5, then update to the next release on Mac and Windows (`minisign-verify` 0.3.0 checks the signature). | 4 | 2 | 16 | Test with 0.22.5 to 0.22.6. |
 | 2 | TD-6 | Debt | **Verify on Windows**: updater cycle, file watcher with OneDrive, `claude://` deep link, in-app editing (§12 items 0, 1, 2, 5), plus the 0.18.0 OneDrive probes (`tasklist`, `reg query`, no console flash) on a real Windows machine. Needs a Windows tester; builds already ship for it. | 4 | 4 | 8 | Listed as untested across §12; shipping unverified to Windows users. Two teammates were asked on 2026-11-01. |
 | 5 | F-17 | Feature (new) | **OneDrive download check:** detect remote-to-local stalls (teammates' changes not arriving) and a real upload test on Windows. Needs a scheduled writer on another machine, or a Windows sync-state source. | 3 | 4 | 6 | 0.18.0 monitors uploads on macOS only; a Windows machine reports process, sign-in and folder only. |
 
@@ -46,6 +45,7 @@ Other Dependabot PRs: #11 and #13 passed CI. #10 (`walkdir`) passed Windows; its
 ## Done
 | ID | Item | Release |
 |----|------|---------|
+| TD-26 | Updater verified on a real update: Mac 0.22.4 to 0.22.5 to 0.22.6 (new `minisign-verify`). **Windows not tested**; stays under TD-6. | 0.22.6 |
 | F-19 | Tray icon swaps to a dotted variant while OneDrive is red | 0.22.6 |
 | F-21 | Lost upload access: pending count flat for 60 min is red `pending_stuck` | 0.22.6 |
 | TD-7 | OneDrive page split out of `main.js` into `onedrive.js` (`transcripts.rs` and `lib.rs` still large) | 0.22.6 |
