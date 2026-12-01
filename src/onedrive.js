@@ -11,6 +11,9 @@ const onedrivePill = document.querySelector("#onedrive-pill");
 const onedriveBanner = document.querySelector("#onedrive-banner");
 const onedriveBadgeTag = document.querySelector("#onedrive-badge .nav-tag");
 const ODSNOOZE = "onedriveSnoozeUntil";
+let restarting = false;
+let lastRestart = ""; // pasted into "Copy details" so a failed restart can be reported
+const canRestart = (status, i) => (status.platform === "macos" && ["uploads_failing", "pending_stuck"].includes(i.code)) || (status.platform === "windows" && i.code === "limited");
 
 export function renderOneDrive(status) {
   onedriveStatus = status;
@@ -42,7 +45,7 @@ function renderOneDrivePage(status) {
       return `<div class="od-card od-${cls}"><h3>${escapeHtml(i.title)}${label ? `<span class="od-pill od-pill-${cls}">${label}</span>` : ""}</h3>
         <p>${escapeHtml(i.detail)}</p>
         ${i.steps.length ? `<div class="od-what">What to do</div><ol>${i.steps.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ol>` : ""}
-        ${i.can_open ? `<div class="od-acts"><button class="topbar-btn" data-od="open">Open OneDrive</button><button class="topbar-btn" data-od="copy">Copy details for Zac</button></div>` : ""}</div>`;
+        ${i.can_open ? `<div class="od-acts"><button class="topbar-btn" data-od="open">Open OneDrive</button>${canRestart(status, i) ? `<button class="topbar-btn" data-od="restart"${restarting ? " disabled" : ""}>${restarting ? "Restarting…" : "Restart OneDrive"}</button>` : ""}<button class="topbar-btn" data-od="copy">Copy details for Zac</button></div>` : ""}</div>`;
     })
     .join("");
   document.querySelector("#onedrive-checks").innerHTML = status.checks
@@ -73,6 +76,28 @@ export function showOneDriveView() {
   if (onedriveStatus) renderOneDrivePage(onedriveStatus);
 }
 
+async function restartOneDrive() {
+  if (restarting) return;
+  restarting = true;
+  renderOneDrivePage(onedriveStatus);
+  toast("Restarting OneDrive. This can take up to a minute.");
+  try {
+    await invoke("restart_onedrive");
+    lastRestart = "Restart OneDrive: finished without error";
+    toast(
+      onedriveStatus?.platform === "windows"
+        ? "OneDrive restarted. Check the OneDrive icon in the system tray says Up to date, and sign in if asked."
+        : "OneDrive restarted. Enter your Fortive password if asked, then wait a few minutes and press Refresh.",
+    );
+  } catch (e) {
+    lastRestart = `Restart OneDrive: failed: ${e}`;
+    toast(`${e} If this keeps happening, use "Copy details for Zac".`, { error: true });
+  } finally {
+    restarting = false;
+    await refreshOneDrive();
+  }
+}
+
 export function initOneDrive(deps) {
   ({ invoke, listen, toast, showView, syncMenuDot, getVersion } = deps);
   listen("onedrive-status", (event) => renderOneDrive(event.payload));
@@ -88,9 +113,10 @@ export function initOneDrive(deps) {
   document.querySelector("#onedrive-cards").addEventListener("click", async (e) => {
     const act = e.target.closest("[data-od]")?.dataset.od;
     if (act === "open") invoke("open_onedrive").catch((err) => toast(`${err}`, { error: true }));
+    if (act === "restart") restartOneDrive();
     if (act === "copy") {
       try {
-        await navigator.clipboard.writeText(onedriveDetails(onedriveStatus, await getVersion()));
+        await navigator.clipboard.writeText(onedriveDetails(onedriveStatus, await getVersion(), lastRestart));
         toast("Copied. Paste it to Zac in Teams or Slack.");
       } catch (err) {
         toast(`Couldn't copy: ${err}`, { error: true });

@@ -21,6 +21,10 @@ const STUCK_RED_MINS: u64 = 60; // pending count flat or rising this long = stuc
 const ICON_PLACE: &str = "system tray (bottom right, near the clock)";
 #[cfg(not(target_os = "windows"))]
 const ICON_PLACE: &str = "menu bar (top right)";
+#[cfg(target_os = "windows")]
+const OPEN_PLACE: &str = "the Start menu";
+#[cfg(not(target_os = "windows"))]
+const OPEN_PLACE: &str = "your Applications folder";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Canary {
@@ -128,6 +132,7 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
             ]),
         ));
     }
+    let uploads_failing = matches!(i.canary, Canary::Failed(_));
     if let Canary::Failed(mins) = i.canary {
         issues.push(issue(
             "uploads_failing",
@@ -135,10 +140,10 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
             "Uploads are not reaching OneDrive",
             &format!("The Hub's test file was written {mins} minutes ago and never confirmed. Changes you make may not reach teammates, and you may be missing theirs."),
             vec![
-                format!("Click the OneDrive cloud icon in the {place}."),
-                "If it says \"Sign in\" or shows a warning, sign in again. This is common after a Fortive password change.".into(),
-                "If it says \"Syncing paused\", choose Resume.".into(),
-                "Wait a minute, then press Refresh here.".into(),
+                format!("Click the OneDrive cloud icon in the {place}. If it says \"Syncing paused\", choose Resume. If it asks you to sign in, do that."),
+                "If uploads still fail, press \"Restart OneDrive\" below (or quit OneDrive and reopen it). Enter your Fortive password if asked. This is common after a password change.".into(),
+                "Wait a few minutes, then press Refresh here.".into(),
+                "If it still fails, unlink your account in OneDrive's settings and sign in again. If it fails after that, use \"Copy details for Zac\".".into(),
             ],
         ));
     }
@@ -151,10 +156,11 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
             vec![
                 format!("Click the OneDrive cloud icon in the {place} and look for \"Syncing paused\", \"Storage full\" or a sign-in warning."),
                 "Open the shared Second Brain library in your browser. If it says you need access, ask Zac to restore it.".into(),
+                "If you have access, press \"Restart OneDrive\" below (or quit OneDrive and reopen it). Enter your Fortive password if asked.".into(),
                 "Press Refresh here.".into(),
             ],
         ));
-    } else if let Some(n) = i.pending.filter(|n| *n > 0) {
+    } else if let Some(n) = i.pending.filter(|n| *n > 0 && !uploads_failing) {
         issues.push(issue(
             "pending",
             "yellow",
@@ -167,7 +173,7 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
         ));
     }
     let blind = i.canary == Canary::Blind || (i.pending.is_none() && !i.limited && i.running && i.signed_in);
-    if blind {
+    if blind && !uploads_failing {
         issues.push(issue(
             "blind",
             "yellow",
@@ -195,14 +201,17 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
             severity: "info",
             title: "Limited checks on Windows".into(),
             detail: format!("The Hub confirms OneDrive is running, signed in and your folder is present. It can't yet tell whether files are uploading, so a quiet failure would not show here. If teammates stop seeing your changes, open the OneDrive icon in the {place} and look for warnings."),
-            steps: vec![],
-            can_open: false,
+            steps: s(&[
+                "If teammates stop seeing your changes, press \"Restart OneDrive\" below.",
+                "If that does not help, press \"Copy details for Zac\" and send them, including what happened when you restarted.",
+            ]),
+            can_open: true,
         });
     }
 
     checks.push(Check { label: "OneDrive app running".into(), state: if i.running { "g" } else { "r" } });
     checks.push(Check {
-        label: "Signed in to your Fortive account".into(),
+        label: "Fortive account set up in OneDrive".into(),
         state: if !i.running { "x" } else if i.signed_in { "g" } else { "r" },
     });
     checks.push(Check { label: "Second Brain folder present".into(), state: if i.folder_ok { "g" } else { "r" } });
@@ -495,9 +504,137 @@ pub fn open_app() -> Result<(), String> {
     }
 }
 
+const RESTART_WAIT_SECS: u32 = 30;
+
+/// Pure restart sequence: ask to quit, wait until stopped, reopen, wait until back. Never force-quits.
+fn restart_with(
+    quit: impl FnOnce(),
+    mut running: impl FnMut() -> bool,
+    open: impl FnOnce() -> Result<(), String>,
+    mut wait: impl FnMut(),
+) -> Result<(), String> {
+    quit();
+    let mut until = |want: bool| {
+        (0..RESTART_WAIT_SECS).any(|_| {
+            let hit = running() == want;
+            if !hit {
+                wait();
+            }
+            hit
+        })
+    };
+    if !until(false) {
+        return Err(format!("OneDrive did not quit. Quit it from its cloud icon in the {ICON_PLACE}, then open it from {OPEN_PLACE}."));
+    }
+    open()?;
+    if !until(true) {
+        return Err(format!("OneDrive quit but did not come back. Open it from {OPEN_PLACE}."));
+    }
+    Ok(())
+}
+
+#[cfg(target_os = "macos")]
+pub fn restart_app() -> Result<(), String> {
+    // NSRunningApplication.terminate is a normal quit request; an AppleScript `quit` can need Automation permission.
+    // The sync service is a separate app that outlives the main one, so both are asked to quit.
+    const QUIT: &str = r#"ObjC.import("AppKit"); ["com.microsoft.OneDrive", "com.microsoft.SharePoint-mac"].forEach(id => $.NSRunningApplication.runningApplicationsWithBundleIdentifier(id).js.forEach(a => a.terminate))"#;
+    // Either process still alive counts as running, so we never reopen on top of a half-quit OneDrive.
+    let alive = || ["OneDrive", "OneDrive Sync Service"].iter().any(|n| run("pgrep", &["-x", n]).is_some());
+    let mut quitting = true;
+    restart_with(
+        || {
+            run("osascript", &["-l", "JavaScript", "-e", QUIT]);
+        },
+        // After reopening, only the sync service proves OneDrive is back.
+        move || {
+            if quitting {
+                quitting = alive();
+                quitting
+            } else {
+                is_running()
+            }
+        },
+        // Reopening the main app does not bring the sync service back (seen live), so start it too.
+        || {
+            open_app()?;
+            run("open", &["-g", "/Applications/OneDrive.app/Contents/OneDrive Sync Service.app", "--args", "/silentConfig"]);
+            Ok(())
+        },
+        || std::thread::sleep(std::time::Duration::from_secs(1)),
+    )
+}
+
+/// Per-user install first (the default), then per-machine. Paths are from Microsoft's docs and a third-party page; untested on a real machine.
+#[cfg(target_os = "windows")]
+fn onedrive_exe() -> Option<PathBuf> {
+    let under = |var: &str, rest: &str| std::env::var_os(var).map(|p| PathBuf::from(p).join(rest));
+    [
+        under("LOCALAPPDATA", r"Microsoft\OneDrive\OneDrive.exe"),
+        under("ProgramFiles", r"Microsoft OneDrive\OneDrive.exe"),
+        under("ProgramFiles(x86)", r"Microsoft OneDrive\OneDrive.exe"),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|p| p.is_file())
+}
+
+/// shortcut: `/shutdown` is not in Microsoft docs we could find (unverified); if it does nothing the restart reports "did not quit" and reopens nothing.
+#[cfg(target_os = "windows")]
+pub fn restart_app() -> Result<(), String> {
+    let exe = onedrive_exe().ok_or_else(|| format!("Could not find OneDrive.exe. Quit OneDrive from the {ICON_PLACE}, then open it from {OPEN_PLACE}."))?;
+    let path = exe.to_string_lossy().into_owned();
+    restart_with(
+        || {
+            run(&path, &["/shutdown"]);
+        },
+        is_running,
+        || {
+            Command::new(&exe)
+                .spawn()
+                .map(|_| ())
+                .map_err(|e| format!("OneDrive quit but could not be reopened ({e}). Open it from {OPEN_PLACE}."))
+        },
+        || std::thread::sleep(std::time::Duration::from_secs(1)),
+    )
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub fn restart_app() -> Result<(), String> {
+    Err("Restart is not available on this system.".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn failed_upload_card_hides_the_yellow_pending_and_blind_cards() {
+        let codes = |i: Inputs| evaluate(&i, 1).issues.iter().map(|x| x.code).collect::<Vec<_>>();
+        let failed = || Inputs { canary: Canary::Failed(14), ..healthy() };
+        assert_eq!(codes(Inputs { pending: Some(3), ..failed() }), ["uploads_failing"]);
+        assert_eq!(codes(Inputs { pending: None, ..failed() }), ["uploads_failing"]);
+        assert_eq!(codes(Inputs { pending: Some(3), ..healthy() }), ["pending"]);
+        assert_eq!(codes(Inputs { pending: None, ..healthy() }), ["blind"]);
+        assert_eq!(codes(Inputs { pending: Some(3), stuck_mins: 90, ..failed() }), ["uploads_failing", "pending_stuck"]);
+    }
+
+    #[test]
+    fn restart_never_reopens_until_quit_and_reports_each_failure() {
+        let run_case = |states: &[bool]| {
+            let mut it = states.iter().copied();
+            let last = *states.last().unwrap();
+            let opened = std::cell::Cell::new(false);
+            let r = restart_with(|| {}, || it.next().unwrap_or(last), || { opened.set(true); Ok(()) }, || {});
+            (r, opened.get())
+        };
+        assert_eq!(run_case(&[true, false, false, true]), (Ok(()), true));
+        let (r, opened) = run_case(&[true]);
+        assert!(r.unwrap_err().contains("did not quit") && !opened);
+        let (r, opened) = run_case(&[false]);
+        assert!(r.unwrap_err().contains("did not come back") && opened);
+        let r = restart_with(|| {}, || false, || Err("no".into()), || {});
+        assert_eq!(r, Err("no".into()));
+    }
 
     #[test]
     fn private_root_never_picks_a_shared_or_consumer_onedrive() {
@@ -600,6 +737,7 @@ mod tests {
         let w = evaluate(&Inputs { canary: Canary::Unavailable, limited: true, pending: Some(0), ..healthy() }, 1);
         assert_eq!(w.worst, "ok");
         assert!(w.limited && w.issues.iter().any(|i| i.code == "limited"));
+        assert!(w.issues.iter().any(|i| i.code == "limited" && i.can_open && !i.steps.is_empty()), "Windows card offers restart and copy details");
     }
 
     #[test]

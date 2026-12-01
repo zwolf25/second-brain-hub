@@ -854,6 +854,11 @@ fn open_onedrive() -> Result<(), String> {
 }
 
 #[tauri::command]
+async fn restart_onedrive() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(onedrive::restart_app).await.map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 fn get_plugin_drift(state: State<Arc<AppState>>) -> Vec<plugins::PluginDrift> {
     state.plugin_drift.lock_recover().clone()
 }
@@ -1222,6 +1227,7 @@ pub fn run() {
             get_plugin_drift,
             refresh_onedrive_status,
             open_onedrive,
+            restart_onedrive,
             refresh_plugin_drift,
             get_skills,
             render_markdown,

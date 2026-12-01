@@ -1,1 +1,1 @@
-The OneDrive page now warns when your changes stop leaving your computer, and the menu bar icon shows a dot while OneDrive has a problem.
+The OneDrive page has a new "Restart OneDrive" button, with clearer steps when uploads fail, and a failed upload no longer shows a second yellow warning. The Windows button is new and untested: if it fails, use "Copy details for Zac" and send what it says.

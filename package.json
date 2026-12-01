@@ -1,7 +1,7 @@
 {
   "name": "second-brain-search",
   "private": true,
-  "version": "0.22.6",
+  "version": "0.22.7",
   "type": "module",
   "scripts": {
     "tauri": "tauri",

@@ -73,6 +73,8 @@ test("onedriveDetails: lists checks and issues for pasting", () => {
   assert.match(t, /0\.18\.0/);
   assert.match(t, /OK: App/);
   assert.match(t, /\[red\] x: Down/);
+  assert.doesNotMatch(t, /Restart OneDrive/);
+  assert.match(onedriveDetails(odStatus("red", []), "1", "Restart OneDrive: failed: boom"), /failed: boom$/);
 });
 
 test("pipelineTabs: three tabs, stale first, most new evidence first", () => {

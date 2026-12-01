@@ -2,6 +2,15 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.22.7
+- **Why:** a collaborator's uploads failed with the account shown as signed in; quitting and reopening OneDrive and re-entering the password fixed it. OneDrive problems recur, so the Hub now offers the restart.
+- **Restart OneDrive (`onedrive.rs`, `lib.rs`, `src/onedrive.js`):** new `restart_onedrive` command and button, click-only. `restart_with` (pure, unit-tested) asks to quit, waits up to 30 s, reopens, waits up to 30 s; never force-quits and never reopens unless the quit was seen. Mac: `NSRunningApplication.terminate` on `com.microsoft.OneDrive` and the separate `com.microsoft.SharePoint-mac` sync service (it outlives the app), then reopens both. Button is on the `uploads_failing` and `pending_stuck` cards, reads "Restarting…" while running, and the last result is added to "Copy details".
+- **Live testing on Mac found two bugs the simulated tests missed:** the sync service kept running after the app quit, and reopening the app did not bring the service back. Both fixed, then passed in a debug build and a packaged debug build.
+- **Windows (untested):** same button on the "Limited checks" card, which now also has "Open OneDrive", "Copy details" and two steps. Quits with `OneDrive.exe /shutdown` (not in Microsoft docs found; a third-party page only) from `%LOCALAPPDATA%`, then Program Files; if it does nothing the restart reports "did not quit" and reopens nothing. Tracked as BACKLOG F-22.
+- **Wording:** `uploads_failing` steps now cover resume, restart, then unlink and sign in again. The Mac check label "Signed in to your Fortive account" is now "Fortive account set up in OneDrive" (it reads only `IsBusinessProvisioned`). While `uploads_failing` shows, the yellow `pending` and `blind` cards are hidden.
+- **Checked:** macOS, clippy clean, 85 Rust tests and 39 JS tests pass, `node --check`. Restart run against the real OneDrive three times; uploads confirmed after the last two runs of the button.
+- **Not verified:** the Windows code compiles (first built by CI) or works; the installed release (not the packaged debug copy); a real sync failure or expired password; another Mac; the final card layout after hiding the yellow cards.
+
 ## 0.22.6
 - **Why:** three open BACKLOG items, taken together by choice (also the update test for the 0.22.5 updater).
 - **F-21, lost upload access (`onedrive.rs`):** the upload canary tests the user's own OneDrive, not the shared library, so a lost share was invisible. New `track_stuck` keeps the lowest pending count and when it was first seen; a count that stays flat or rises for 60 min becomes red `pending_stuck` (replaces the yellow `pending` card, so the red notification fires once). Falling or zero restarts the clock; an unreadable count keeps it. The clock lives in memory: an app restart starts it over. A big first sync that falls steadily stays yellow. Debug `hub-onedrive-force` accepts `pending_stuck`.
