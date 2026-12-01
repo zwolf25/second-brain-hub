@@ -1,1 +1,1 @@
-Maintenance update: upgraded the components that watch your folders for changes.
+Maintenance update: security and stability updates to the components that check for and install app updates.

@@ -13,6 +13,9 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 | # | ID | Type | Item | V | E | Score | Why / evidence |
 |---|----|------|------|---|---|-------|----------------|
 | 1 | TD-21 | Debt | **Check that conflict copies drop after 0.22.2.** Once Mac users have updated, run the vault's `vault-conflicts.py` and compare with the 40 removed on 2026-11-28. | 3 | 1 | 15 | Cause unconfirmed; 0.22.2 only cuts Hub writes. |
+| 9 | TD-24 | Debt | **`tantivy` 0.27 (PR #14)** needs code changes: Windows CI fails with 6 compile errors (`TopDocs` does not satisfy `Collector`, and follow-on errors). Its `lru` ^0.18.2 clears alert #2. macOS CI never got a runner. Also check that the search index rebuilds cleanly. | 1 | 3 | 3 | 2026-11-30 review below. |
+| 10 | TD-25 | Debt | **`glib` alert #1:** `glib` 0.18.5 is only in the Linux dependency tree, and no Linux build ships. Decide whether to dismiss it in GitHub as vulnerable code not used; revisit if Linux is added. | 1 | 1 | 5 | `cargo tree`: absent for aarch64 Mac and x64 Windows. |
+| 2 | TD-26 | Debt | **Verify the 0.22.5 updater on a real update**: install 0.22.5, then update to the next release on Mac and Windows (`minisign-verify` 0.3.0 checks the signature). | 4 | 2 | 16 | Ship a trivial 0.22.6 for this. |
 | 7 | F-21 | Feature (new) | **Detect lost upload access to the shared vault.** The 0.22.2 canary tests the user's own OneDrive only. | 2 | 3 | 6 | Trade-off of the canary move; whether the pending-count check catches it is untested. |
 | 4 | TD-6 | Debt | **Verify on Windows**: updater cycle, file watcher with OneDrive, `claude://` deep link, in-app editing (§12 items 0, 1, 2, 5), plus the 0.18.0 OneDrive probes (`tasklist`, `reg query`, no console flash) on a real Windows machine. Needs a Windows tester; builds already ship for it. | 4 | 4 | 8 | Listed as untested across §12; shipping unverified to Windows users. Two teammates were asked on 2026-11-01. |
 | 5 | F-17 | Feature (new) | **OneDrive download check:** detect remote-to-local stalls (teammates' changes not arriving) and a real upload test on Windows. Needs a scheduled writer on another machine, or a Windows sync-state source. | 3 | 4 | 6 | 0.18.0 monitors uploads on macOS only; a Windows machine reports process, sign-in and folder only. |
@@ -20,6 +23,21 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 | 6 | TD-7 | Debt | **Split the big files.** `main.js` is 2,228 lines (one scope, all pages), `transcripts.rs` 1,776, and `lib.rs` 1,216 with ~60 commands in one file. Split by page/feature once a change forces it; do not refactor speculatively. | 2 | 4 | 4 | Maintainability only; no user pain today. Counts re-measured 2026-11-20 (were 1,917 / 1,773 / 1,099); the OneDrive page added ~300 lines to `main.js`. New code goes in `onedrive.rs`-style modules; a `onedrive.js` page module is the natural first split. |
 
 (F-16 in Done below is the 0.17.0 usage counters; the open download check was renumbered F-17 on 2026-11-20 to remove the clash.)
+
+## Dependency alert review (2026-11-30, v0.22.4)
+Static review of the 9 open Dependabot alerts: advisory text, `cargo tree` (aarch64 Mac, x64 Windows; `glib` also Linux), and crate source. No exploit testing. Intel Mac tree not checked. Advisory text was read only up to its first 900 characters. "Not reachable" is a judgment from this review, not a guarantee.
+
+| Alerts | Crate, severity | How it gets in | Assessment |
+|--------|-----------------|----------------|------------|
+| #7, #8, #9 | `zip` 4.6.1: critical, high, medium | Updater, Windows only | Low exposure. The updater verifies the signature in `download()` before install, and unzips only if the download is a ZIP; the 0.22.4 assets include plain `.exe`/`.msi` installers, no Windows ZIP. #7 describes a mismatch with the streaming reader; the updater's unzip uses `ZipArchive`. #9 concerns AES entries; the updater declares `zip` with default features off (resolved features not checked). Reaching the unzip needs a validly signed ZIP. |
+| #3 | `rustls` 0.23.43: medium | Updater's HTTPS (via `reqwest`) | Applies by version. The advisory says it cannot be used to alter or complete a handshake. |
+| #4 | `rustls`: low | Same | Needs the `brotli` feature, which is not enabled. |
+| #5 | `rustls`: medium | Same | Needs code that Debug-formats session values, such as a custom session store. None seen in the Hub or by a search of `updater.rs`. |
+| #6 | `rustls`: low | Same | Concerns loss of the X25519MLKEM768 key share. The build uses the `ring` provider, which as far as known does not offer it (not verified in source). |
+| #2 | `lru` 0.12.5: low | `tantivy` | `IterMut` soundness bug. `tantivy`'s store reader uses `LruCache`; no `iter_mut()` call found there. |
+| #1 | `glib` 0.18.5: medium | Linux GUI stack | Not in the Mac or Windows trees checked. |
+
+Other Dependabot PRs: #11 and #13 passed CI. #10 (`walkdir`) passed Windows; its macOS job never got a runner.
 
 ## Not doing (decided)
 - F-13 data-freshness section (2026-11-27): pipeline freshness is not specific to Market Intel.
@@ -29,6 +47,7 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 ## Done
 | ID | Item | Release |
 |----|------|---------|
+| TD-23 | Cleared `zip` and `rustls` alerts #3-#9 via updater 2.14.1 and `rustls` 0.23.46, plus `walkdir`, `process`, `dialog`. Updater cycle on a real update still to verify (TD-26). | 0.22.5 |
 | TD-20 | `notify` 9 and `notify-debouncer-mini` 0.8, upgraded together | 0.22.4 |
 | TD-22 | Fewer synced writes: heartbeat only on change or daily; upload canary moved to the user's own OneDrive | 0.22.2 |
 | F-20 | Landscape map status dot | 0.22.1 |
