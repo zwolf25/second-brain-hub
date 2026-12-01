@@ -13,14 +13,13 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 | # | ID | Type | Item | V | E | Score | Why / evidence |
 |---|----|------|------|---|---|-------|----------------|
 | 1 | TD-21 | Debt | **Check that conflict copies drop after 0.22.2.** Once Mac users have updated, run the vault's `vault-conflicts.py` and compare with the 40 removed on 2026-11-28. | 3 | 1 | 15 | Cause unconfirmed; 0.22.2 only cuts Hub writes. |
+| 6 | TD-27 | Debt | **Split `transcripts.rs` (1,776 lines) and `lib.rs` (about 1,300).** Remaining half of TD-7; do it when a change forces it. | 2 | 4 | 4 | `main.js` is down to 2,445 lines. |
+| 7 | TD-28 | Debt | **Check `pending_stuck` against a real lost share and a real heavy sync.** The 60-minute limit is a guess. | 3 | 2 | 12 | Added with 0.22.6; unit-tested only. |
 | 9 | TD-24 | Debt | **`tantivy` 0.27 (PR #14)** needs code changes: Windows CI fails with 6 compile errors (`TopDocs` does not satisfy `Collector`, and follow-on errors). Its `lru` ^0.18.2 clears alert #2. macOS CI never got a runner. Also check that the search index rebuilds cleanly. | 1 | 3 | 3 | 2026-11-30 review below. |
 | 10 | TD-25 | Debt | **`glib` alert #1:** `glib` 0.18.5 is only in the Linux dependency tree, and no Linux build ships. Decide whether to dismiss it in GitHub as vulnerable code not used; revisit if Linux is added. | 1 | 1 | 5 | `cargo tree`: absent for aarch64 Mac and x64 Windows. |
-| 2 | TD-26 | Debt | **Verify the 0.22.5 updater on a real update**: install 0.22.5, then update to the next release on Mac and Windows (`minisign-verify` 0.3.0 checks the signature). | 4 | 2 | 16 | Ship a trivial 0.22.6 for this. |
-| 7 | F-21 | Feature (new) | **Detect lost upload access to the shared vault.** The 0.22.2 canary tests the user's own OneDrive only. | 2 | 3 | 6 | Trade-off of the canary move; whether the pending-count check catches it is untested. |
-| 4 | TD-6 | Debt | **Verify on Windows**: updater cycle, file watcher with OneDrive, `claude://` deep link, in-app editing (§12 items 0, 1, 2, 5), plus the 0.18.0 OneDrive probes (`tasklist`, `reg query`, no console flash) on a real Windows machine. Needs a Windows tester; builds already ship for it. | 4 | 4 | 8 | Listed as untested across §12; shipping unverified to Windows users. Two teammates were asked on 2026-11-01. |
+| 1 | TD-26 | Debt | **Verify the 0.22.5 updater on a real update**: install 0.22.5, then update to the next release on Mac and Windows (`minisign-verify` 0.3.0 checks the signature). | 4 | 2 | 16 | Test with 0.22.5 to 0.22.6. |
+| 2 | TD-6 | Debt | **Verify on Windows**: updater cycle, file watcher with OneDrive, `claude://` deep link, in-app editing (§12 items 0, 1, 2, 5), plus the 0.18.0 OneDrive probes (`tasklist`, `reg query`, no console flash) on a real Windows machine. Needs a Windows tester; builds already ship for it. | 4 | 4 | 8 | Listed as untested across §12; shipping unverified to Windows users. Two teammates were asked on 2026-11-01. |
 | 5 | F-17 | Feature (new) | **OneDrive download check:** detect remote-to-local stalls (teammates' changes not arriving) and a real upload test on Windows. Needs a scheduled writer on another machine, or a Windows sync-state source. | 3 | 4 | 6 | 0.18.0 monitors uploads on macOS only; a Windows machine reports process, sign-in and folder only. |
-| 8 | F-19 | Feature (new) | **Tray icon swap** (warning badge) while a OneDrive problem is open. Needs a second icon asset. | 2 | 2 | 8 | Planned as a nice-to-have in 0.18.0, not built; tooltip only. |
-| 6 | TD-7 | Debt | **Split the big files.** `main.js` is 2,228 lines (one scope, all pages), `transcripts.rs` 1,776, and `lib.rs` 1,216 with ~60 commands in one file. Split by page/feature once a change forces it; do not refactor speculatively. | 2 | 4 | 4 | Maintainability only; no user pain today. Counts re-measured 2026-11-20 (were 1,917 / 1,773 / 1,099); the OneDrive page added ~300 lines to `main.js`. New code goes in `onedrive.rs`-style modules; a `onedrive.js` page module is the natural first split. |
 
 (F-16 in Done below is the 0.17.0 usage counters; the open download check was renumbered F-17 on 2026-11-20 to remove the clash.)
 
@@ -47,6 +46,9 @@ Other Dependabot PRs: #11 and #13 passed CI. #10 (`walkdir`) passed Windows; its
 ## Done
 | ID | Item | Release |
 |----|------|---------|
+| F-19 | Tray icon swaps to a dotted variant while OneDrive is red | 0.22.6 |
+| F-21 | Lost upload access: pending count flat for 60 min is red `pending_stuck` | 0.22.6 |
+| TD-7 | OneDrive page split out of `main.js` into `onedrive.js` (`transcripts.rs` and `lib.rs` still large) | 0.22.6 |
 | TD-23 | Cleared `zip` and `rustls` alerts #3-#9 via updater 2.14.1 and `rustls` 0.23.46, plus `walkdir`, `process`, `dialog`. Updater cycle on a real update still to verify (TD-26). | 0.22.5 |
 | TD-20 | `notify` 9 and `notify-debouncer-mini` 0.8, upgraded together | 0.22.4 |
 | TD-22 | Fewer synced writes: heartbeat only on change or daily; upload canary moved to the user's own OneDrive | 0.22.2 |

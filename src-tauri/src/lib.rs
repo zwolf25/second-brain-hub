@@ -138,7 +138,35 @@ fn sync_tray(app: &AppHandle, on: bool) -> tauri::Result<()> {
         b = b.icon(i.clone());
     }
     b.build(app)?;
+    if TRAY_ALERT.load(std::sync::atomic::Ordering::SeqCst) {
+        set_tray_icon(app, true);
+    }
     Ok(())
+}
+
+/// True while a red OneDrive problem is open; a tray rebuilt in that state starts with the badge.
+static TRAY_ALERT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Swaps the tray icon between normal and the same icon with a dot. The macOS pair are black template
+/// icons (the dot is a shape, since the system tints them); elsewhere the dot is red. No tray: nothing to do.
+fn set_tray_icon(app: &AppHandle, alert: bool) {
+    use tauri::image::Image;
+    let Some(t) = app.tray_by_id("hub") else { return };
+    #[cfg(target_os = "macos")]
+    {
+        let bytes: &[u8] = if alert { include_bytes!("../icons/tray-template-alert.png") } else { include_bytes!("../icons/tray-template.png") };
+        if let Ok(img) = Image::from_bytes(bytes) {
+            let _ = t.set_icon(Some(img));
+            let _ = t.set_icon_as_template(true); // set_icon resets the template flag
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let img = if alert { Image::from_bytes(include_bytes!("../icons/tray-alert.png")).ok() } else { app.default_window_icon().cloned() };
+        if let Some(img) = img {
+            let _ = t.set_icon(Some(img));
+        }
+    }
 }
 
 /// Rebuilds the tantivy index from the vault currently in config, if any is
@@ -793,6 +821,10 @@ fn onedrive_check(app: &AppHandle) -> onedrive::Status {
     if let Some(t) = app.tray_by_id("hub") {
         let tip = if status.worst == "ok" { "Second Brain Hub" } else { "Second Brain Hub: OneDrive needs attention" };
         let _ = t.set_tooltip(Some(tip));
+    }
+    let alert = status.worst == "red";
+    if TRAY_ALERT.swap(alert, std::sync::atomic::Ordering::SeqCst) != alert {
+        set_tray_icon(app, alert);
     }
     let _ = app.emit("onedrive-status", &status);
     if red_episode_starts(&OD_WAS_RED, status.worst) {

@@ -2,6 +2,14 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.22.6
+- **Why:** three open BACKLOG items, taken together by choice (also the update test for the 0.22.5 updater).
+- **F-21, lost upload access (`onedrive.rs`):** the upload canary tests the user's own OneDrive, not the shared library, so a lost share was invisible. New `track_stuck` keeps the lowest pending count and when it was first seen; a count that stays flat or rises for 60 min becomes red `pending_stuck` (replaces the yellow `pending` card, so the red notification fires once). Falling or zero restarts the clock; an unreadable count keeps it. The clock lives in memory: an app restart starts it over. A big first sync that falls steadily stays yellow. Debug `hub-onedrive-force` accepts `pending_stuck`.
+- **F-19, tray badge (`lib.rs`, `icons/tray-template-alert.png`, `icons/tray-alert.png`):** while the OneDrive state is red the tray icon swaps to a variant with a dot (shape on macOS, where the system tints the template icon; red dot elsewhere). Yellow keeps the icon and changes only the tooltip. A tray rebuilt during a red episode starts dotted.
+- **TD-7, split (`src/onedrive.js`, `main.js` 2,536 to 2,445 lines):** the OneDrive health pill, banner, page, refresh and event wiring moved out unchanged, in the `subscribers.js` pattern (`initOneDrive`, `showOneDriveView`, `refreshOneDrive`, `onedriveWorst`). CI runs `node --check` on it. `transcripts.rs` and `lib.rs` splits are not done.
+- **Checked:** locally on macOS, clippy clean, 83 Rust tests (2 new) and 39 JS tests pass, `node --check` on both files. Tray images viewed as files.
+- **Not verified:** the app was not run. The tray swap on macOS and Windows; that `set_icon` keeps the macOS template tint; the OneDrive page after the split (SMOKE-CHECKLIST 27, 39); `pending_stuck` against a real lost share; whether 60 min suits a real heavy sync; the Windows build of the non-macOS tray branch (first compiled by CI).
+
 ## 0.22.5
 - **Why:** BACKLOG TD-23. Clears 7 of 9 Dependabot alerts: `zip` 4.6.1 to 9.9.0 (#7-#9, via the updater) and `rustls` 0.23.43 to 0.23.46 with `rustls-webpki` 0.103.17 (#3-#6). Assessed as low exposure (see BACKLOG review), taken to keep the updater current.
 - **Dependencies:** `tauri-plugin-updater` 2.14.1 (Rust and npm; also moves `minisign-verify` 0.2.5 to 0.3.0, the update signature check), `tauri-plugin-process` 2.4.0, `tauri-plugin-dialog` 2.8.4 (Rust crate and npm `~2.8.4`; npm 2.9.0 has no matching crate and the Tauri build refuses a mismatch), `walkdir` 2.5.1, `tauri-plugin-fs` 2.7.1 (transitive). No source changes. Replaces Dependabot PRs #10-#13.

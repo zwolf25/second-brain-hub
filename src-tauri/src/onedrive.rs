@@ -16,6 +16,7 @@ const CANARY_DIR: &str = "Second Brain Hub (upload test)";
 const CANARY_REWRITE_AFTER: u64 = 900; // s: rewrite once the last write is confirmed
 const CANARY_RED_AFTER: u64 = 600; // s: write never reached the server
 
+const STUCK_RED_MINS: u64 = 60; // pending count flat or rising this long = stuck, not just a big sync
 #[cfg(target_os = "windows")]
 const ICON_PLACE: &str = "system tray (bottom right, near the clock)";
 #[cfg(not(target_os = "windows"))]
@@ -40,6 +41,8 @@ pub struct Inputs {
     pub folder_ok: bool,
     /// None = unreadable (blind), only meaningful where a sync DB exists.
     pub pending: Option<u32>,
+    /// Minutes the pending count has not gone down; 0 when it is zero or still falling.
+    pub stuck_mins: u64,
     pub canary: Canary,
     pub limited: bool,
 }
@@ -139,7 +142,19 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
             ],
         ));
     }
-    if let Some(n) = i.pending.filter(|n| *n > 0) {
+    if let Some(n) = i.pending.filter(|n| *n > 0 && i.stuck_mins >= STUCK_RED_MINS) {
+        issues.push(issue(
+            "pending_stuck",
+            "red",
+            "Changes are not leaving this computer",
+            &format!("{n} item(s) have waited {} minutes and the count has not gone down. You may have lost access to the shared library, or OneDrive is paused. Changes you make may not reach teammates.", i.stuck_mins),
+            vec![
+                format!("Click the OneDrive cloud icon in the {place} and look for \"Syncing paused\", \"Storage full\" or a sign-in warning."),
+                "Open the shared Second Brain library in your browser. If it says you need access, ask Zac to restore it.".into(),
+                "Press Refresh here.".into(),
+            ],
+        ));
+    } else if let Some(n) = i.pending.filter(|n| *n > 0) {
         issues.push(issue(
             "pending",
             "yellow",
@@ -392,6 +407,26 @@ fn probe_canary(vault: Option<&Path>, inbox: Option<&Path>, db: Option<&Path>) -
 }
 
 /// Gathers inputs from this machine. `vault` = configured wikis folder, `inbox` = the user's own inbox folder.
+/// (lowest pending count seen, when it was first seen). In memory only: an app restart starts the clock over.
+static PENDING_TRACK: std::sync::Mutex<(u32, u64)> = std::sync::Mutex::new((0, 0));
+
+/// Pure: minutes the pending count has failed to fall. Zero pending or any drop restarts the clock.
+fn track_stuck(track: &mut (u32, u64), pending: Option<u32>, now: u64) -> u64 {
+    match pending {
+        Some(n) if n > 0 => {
+            if track.1 == 0 || n < track.0 {
+                *track = (n, now);
+            }
+            now.saturating_sub(track.1) / 60
+        }
+        Some(_) => {
+            *track = (0, 0);
+            0
+        }
+        None => 0, // unreadable: keep the clock, report nothing
+    }
+}
+
 pub fn probe(vault: Option<&Path>, inbox: Option<&Path>) -> Status {
     let running = is_running();
     let signed_in = running && is_signed_in();
@@ -416,7 +451,8 @@ pub fn probe(vault: Option<&Path>, inbox: Option<&Path>) -> Status {
     };
 
     #[allow(unused_mut)]
-    let mut inputs = Inputs { running, signed_in, folder_ok, pending, canary, limited };
+    let stuck_mins = track_stuck(&mut PENDING_TRACK.lock().unwrap_or_else(|e| e.into_inner()), pending, now_secs());
+    let mut inputs = Inputs { running, signed_in, folder_ok, pending, stuck_mins, canary, limited };
     #[cfg(debug_assertions)]
     debug_force(&mut inputs);
     evaluate(&inputs, now_secs())
@@ -433,6 +469,7 @@ fn debug_force(i: &mut Inputs) {
         "folder_missing" => i.folder_ok = false,
         "uploads" => (i.running, i.signed_in, i.canary) = (true, true, Canary::Failed(14)),
         "pending" => (i.running, i.signed_in, i.pending) = (true, true, Some(14)),
+        "pending_stuck" => (i.running, i.signed_in, i.pending, i.stuck_mins) = (true, true, Some(14), 90),
         "blind" => (i.running, i.signed_in, i.canary) = (true, true, Canary::Blind),
         "verifying" => (i.running, i.signed_in, i.canary) = (true, true, Canary::Verifying),
         "windows" => (i.limited, i.canary) = (true, Canary::Unavailable),
@@ -501,7 +538,7 @@ mod tests {
     }
 
     fn healthy() -> Inputs {
-        Inputs { running: true, signed_in: true, folder_ok: true, pending: Some(0), canary: Canary::Ok, limited: false }
+        Inputs { running: true, signed_in: true, folder_ok: true, pending: Some(0), stuck_mins: 0, canary: Canary::Ok, limited: false }
     }
 
     #[test]
@@ -524,6 +561,30 @@ mod tests {
         assert_eq!(evaluate(&Inputs { signed_in: false, ..healthy() }, 1).issues[0].code, "signed_out");
         assert_eq!(evaluate(&Inputs { folder_ok: false, ..healthy() }, 1).issues[0].code, "folder_missing");
         assert_eq!(evaluate(&Inputs { canary: Canary::Failed(14), ..healthy() }, 1).issues[0].code, "uploads_failing");
+    }
+
+    #[test]
+    fn stuck_pending_is_red_only_after_an_hour() {
+        let p = |m| Inputs { pending: Some(14), stuck_mins: m, ..healthy() };
+        let s = evaluate(&p(STUCK_RED_MINS - 1), 1);
+        assert_eq!((s.worst, s.issues[0].code), ("yellow", "pending"));
+        let s = evaluate(&p(STUCK_RED_MINS), 1);
+        assert_eq!((s.worst, s.issues[0].code), ("red", "pending_stuck"));
+        assert_eq!(s.issues.len(), 1, "stuck replaces the plain pending warning");
+        assert_eq!(evaluate(&Inputs { pending: Some(0), stuck_mins: 500, ..healthy() }, 1).worst, "ok");
+    }
+
+    #[test]
+    fn track_stuck_clock_restarts_on_progress_or_empty() {
+        let mut t = (0, 0);
+        assert_eq!(track_stuck(&mut t, Some(5), 1000), 0);
+        assert_eq!(track_stuck(&mut t, Some(5), 1000 + 3600), 60, "flat for an hour");
+        assert_eq!(track_stuck(&mut t, Some(9), 1000 + 4200), 70, "growing does not reset");
+        assert_eq!(track_stuck(&mut t, None, 1000 + 7200), 0, "unreadable reports nothing, keeps the clock");
+        assert_eq!(track_stuck(&mut t, Some(4), 1000 + 7200), 0, "a drop restarts the clock");
+        assert_eq!(track_stuck(&mut t, Some(4), 1000 + 7260), 1);
+        assert_eq!(track_stuck(&mut t, Some(0), 1000 + 9000), 0);
+        assert_eq!(t, (0, 0), "empty clears the track");
     }
 
     #[test]
