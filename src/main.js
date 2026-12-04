@@ -964,6 +964,12 @@ viewerContentEl.addEventListener("click", async (e) => {
   if (!a) return;
   e.preventDefault();
   const target = a.dataset.target;
+  // Subscriber records link each other as "<Name> - <id>"; they live in the shared vault, so open them by id.
+  const subId = viewerReturnTo === "subscribers" && target.match(/ - (\d+)$/)?.[1];
+  if (subId) {
+    if (currentViewerPath) viewerHistory.push(currentViewerPath);
+    return openInViewer(null, "subscribers", { subscriberId: subId, keepHistory: true });
+  }
   const path = await invoke("resolve_wikilink", { target });
   if (path) followLink(path);
   else toast(`No wiki named "${target}" in the vault.`, { error: true });

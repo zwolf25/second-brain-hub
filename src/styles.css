@@ -1628,6 +1628,17 @@ label.transcripts-toggle {
 .b-pending { background: var(--warn-bg); color: var(--warn-fg); }
 .b-partial { background: var(--alert-bg); color: var(--alert-fg); }
 .b-downsold { background: var(--info-bg); color: var(--info-fg); }
+.sb-fam { margin-bottom: 0.4em; }
+.sb-fam > .sb-row { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.sb-vhead { cursor: default; }
+.sb-vhead:hover { background: var(--surface); border-color: var(--line); }
+.sb-subs { border: 1px solid var(--line); border-top: 0; border-radius: 0 0 8px 8px; padding: 0.3em 0.8em 0.4em; font-size: 0.85em; }
+.sb-subs summary, .sb-sec summary { cursor: pointer; color: var(--muted); padding: 0.2em 0; }
+.sb-subrow { display: flex; gap: 0.5em; align-items: baseline; flex-wrap: wrap; width: 100%; text-align: left; background: none; color: var(--text); border: 0; border-radius: 6px; padding: 0.3em 0.5em; cursor: pointer; font: inherit; font-weight: 400; }
+.sb-subrow:hover, .sb-subrow:focus-visible { background: var(--hover); }
+.sb-hit { background: var(--info-bg); }
+.sb-sec { margin-top: 1em; }
+.sb-demo { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.1em 0.5em; font-size: 0.9em; }
 .sb-empty { text-align: center; padding: 3em 1em; color: var(--muted); }
 .sb-range { display: flex; gap: 0.4em; }
 .sb-range input { width: 100%; min-width: 0; font-size: 1.15em; padding: 0.35em 0.5em; }

@@ -488,8 +488,14 @@ fn debug_force(i: &mut Inputs) {
 
 /// Brings the OneDrive app forward so the user can see its own status icon/menu.
 pub fn open_app() -> Result<(), String> {
+    // The sync service is a separate app that can stop while the main app keeps running, and opening the
+    // main app does not bring it back (seen live), so start it too. is_running() checks only the service.
     #[cfg(target_os = "macos")]
-    let r = Command::new("open").args(["-a", "OneDrive"]).status();
+    let r = {
+        let r = Command::new("open").args(["-a", "OneDrive"]).status();
+        run("open", &["-g", "/Applications/OneDrive.app/Contents/OneDrive Sync Service.app", "--args", "/silentConfig"]);
+        r
+    };
     #[cfg(target_os = "windows")]
     let r = {
         use std::os::windows::process::CommandExt;
@@ -554,12 +560,8 @@ pub fn restart_app() -> Result<(), String> {
                 is_running()
             }
         },
-        // Reopening the main app does not bring the sync service back (seen live), so start it too.
-        || {
-            open_app()?;
-            run("open", &["-g", "/Applications/OneDrive.app/Contents/OneDrive Sync Service.app", "--args", "/silentConfig"]);
-            Ok(())
-        },
+        // open_app also starts the sync service.
+        open_app,
         || std::thread::sleep(std::time::Duration::from_secs(1)),
     )
 }

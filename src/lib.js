@@ -279,6 +279,7 @@ export const SUB_PAGE = 50;
 export const SUB_HEALTH = ["70–100", "50–69", "Under 50", "No score"];
 export const SUB_WINDOWS = ["Past", "Next 90 days", "Next 180 days", "Next 365 days"];
 export const SUB_NONE = "Not set";
+export const SUB_KIND = { standalone: "Standalone", child: "Child account", merged: "Merged sub-account", unscored: "Unscored", demo_test: "Demo/test", internal: "ServiceChannel internal" };
 export const subHealthBand = (h) => (h == null ? SUB_HEALTH[3] : h >= 70 ? SUB_HEALTH[0] : h >= 50 ? SUB_HEALTH[1] : SUB_HEALTH[2]);
 
 // Drawer selects, in order. `get` returns the value a row is filtered and counted by.
@@ -286,7 +287,7 @@ export const SUB_FILTERS = [
   ["industry", "Industry"], ["segment", "Segment"], ["stage", "Lifecycle stage"], ["churn", "Churn status"],
   ["health", "Health range", (r) => subHealthBand(r.health)], ["risk", "Risk level"], ["am", "Account manager"], ["csm", "CSM"],
   ["phase", "Release phase"], ["scm2", "SCM 2.0", (r) => (r.scm2 == null ? null : r.scm2 ? "Yes" : "No")],
-  ["rstage", "Renewal stage"], ["window", "Renewal window"],
+  ["rstage", "Renewal stage"], ["window", "Renewal window"], ["kind", "Account kind", (r) => SUB_KIND[r.kind]],
 ].map(([key, label, get]) => ({ key, label, get: get ?? ((r) => r[key]) }));
 const subValue = (key, r) => SUB_FILTERS.find((f) => f.key === key).get(r) ?? SUB_NONE;
 
@@ -308,10 +309,12 @@ function subInWindow(renewal, window, today) {
 
 /** state = subDefaults() shape; `min`/`max` are ARR in thousands. Returns a new filtered, sorted array. */
 export function subRows(rows, state, query, today) {
-  const q = query.trim().toLowerCase();
+  // Punctuation and spaces are ignored, so "H&R Block" finds "CW - HR Block".
+  const squash = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const q = squash(query.trim()) || query.trim().toLowerCase();
   const [, , dir] = SUB_SORTS.find((s) => s[0] === state.sort) ?? SUB_SORTS[0];
   const out = rows.filter((r) => {
-    if (q && !`${r.name} ${r.parent ?? ""} ${r.id}`.toLowerCase().includes(q)) return false;
+    if (q && !squash([r.name, r.record_name, r.parent, r.family_name, r.id].filter(Boolean).join(" ")).includes(q)) return false;
     for (const [key, want] of Object.entries(state.f)) {
       if (key === "window" ? !subInWindow(r.renewal, want, today) : subValue(key, r) !== want) return false;
     }
@@ -324,6 +327,39 @@ export function subRows(rows, state, query, today) {
     if (x == null || y == null) return (x == null) - (y == null) || byName(a, b); // missing always last
     return (typeof x === "number" ? x - y : x.localeCompare(y)) * dir || byName(a, b);
   });
+}
+
+const subCounted = (r) => !r.tags?.includes("churned") && !r.tags?.includes("uc_copy") && r.churn !== "Churned";
+/** Family totals: churned accounts and Universal Connector copies are left out, as in the vault's family_rollup. */
+export function subTotals(rows) {
+  // A total stays missing (null) when no counted member has the value, as elsewhere on the page.
+  const live = rows.filter(subCounted), sum = (k) => (live.some((r) => r[k] != null) ? live.reduce((t, r) => t + (r[k] ?? 0), 0) : null);
+  return { wos: sum("wos"), invoiced: sum("invoiced"), locations: sum("locations"), arr: sum("arr") };
+}
+
+/**
+ * Groups the matched rows (from subRows, already sorted) into list entries. A family shows once, with every member,
+ * whichever of its rows matched; `hits` holds the matched sub-accounts so the page can open and mark them.
+ * Demo/test and internal accounts go to their own lists. Name sort orders families by their own name; other sorts keep
+ * the position of the family's best-placed matching row.
+ */
+export function subGroups(matched, all, sort = "name") {
+  const byId = new Map(all.map((r) => [r.id, r])), members = new Map();
+  for (const r of all) if (r.family && r.family !== r.id) members.set(r.family, [...(members.get(r.family) ?? []), r]);
+  const entries = new Map(), demo = [], internal = [];
+  for (const r of matched) {
+    if (r.kind === "demo_test" || r.kind === "internal") { (r.kind === "internal" ? internal : demo).push(r); continue; }
+    const key = r.family ?? r.id;
+    if (!entries.has(key)) {
+      const head = key.startsWith("v:") ? null : byId.get(key) ?? null;
+      const subs = [...(members.get(key) ?? [])].sort((a, b) => a.name.localeCompare(b.name));
+      entries.set(key, { key, head, name: head?.name ?? r.family_name ?? key.slice(2), subs, hits: new Set(), total: subs.length ? subTotals(head ? [head, ...subs] : subs) : null });
+    }
+    if (r.id !== key) entries.get(key).hits.add(r.id);
+  }
+  const list = [...entries.values()];
+  if (sort === "name") list.sort((a, b) => a.name.localeCompare(b.name) || a.key.localeCompare(b.key));
+  return { entries: list, demo, internal };
 }
 
 /** [[value, count]] for one filter; `order` fixes the sequence, otherwise biggest first. */
@@ -355,4 +391,4 @@ export function subDay(v) {
   return m && MONTHS[m[2] - 1] ? `${MONTHS[m[2] - 1]} ${Number(m[3])}, ${m[1]}` : v || "—";
 }
 export const subShow = (v) => (v == null || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("en-US") : String(v));
-export const subMoney = (v) => (v == null ? "—" : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
+export const subMoney = (v) => (v == null ? "—" : v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);

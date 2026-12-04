@@ -34,6 +34,14 @@ pub struct Row {
     pub rstage: Option<String>,
     pub prob: Option<String>,
     pub updated: Option<String>,
+    /// Written by the vault sync (subscriber_kind_report.py): child, merged, standalone, unscored, demo_test or internal.
+    pub kind: Option<String>,
+    pub tags: Vec<String>,
+    /// Head SubId, or "v:<name>" when the parent has no record.
+    pub family: Option<String>,
+    pub family_name: Option<String>,
+    /// The record's own name when `name` shows a display name.
+    pub record_name: Option<String>,
 }
 
 #[derive(Serialize, Debug, Default)]
@@ -80,9 +88,16 @@ fn row_from(d: &Value) -> Option<Row> {
             _ => None,
         }
     };
+    let record_name = text(&d["subscriber_name"])?;
+    let display = text(&d["display_name"]);
     Some(Row {
         id: text(&d["subscriber_id"])?,
-        name: text(&d["subscriber_name"])?,
+        name: display.clone().unwrap_or_else(|| record_name.clone()),
+        record_name: display.map(|_| record_name),
+        kind: text(&d["kind"]),
+        tags: d["kind_tags"].as_array().map(|a| a.iter().filter_map(text).collect()).unwrap_or_default(),
+        family: text(&d["family"]),
+        family_name: text(&d["parent_ref"]["name"]),
         industry: text(&details["industry"]).or_else(|| text(&d["industry_segment"])),
         segment: text(&details["customer_segment"]),
         stage: text(&overall["stage"]),
@@ -175,6 +190,18 @@ mod tests {
         assert_eq!((r.risk.as_deref(), r.rstage.as_deref(), r.churn.as_deref()), (Some("Can't Save"), Some("Lost - Given Notice"), Some("Churn pending")));
         assert_eq!((r.csm, r.stage, r.renewal, r.tickets, r.wos), (None, None, None, None, Some(0.0)));
         assert!(row_from(&json!({"subscriber_name": "No id"})).is_none());
+        assert_eq!((r.kind, r.tags.len(), r.family, r.record_name), (None, 0, None, None));
+    }
+
+    #[test]
+    fn maps_kind_family_and_display_name() {
+        let r = row_from(&json!({
+            "subscriber_id": "5", "subscriber_name": "WS STORES", "display_name": "Williams-Sonoma", "kind": "merged",
+            "kind_tags": ["uc_copy", ""], "family": "v:acme", "parent_ref": {"subscriber_id": null, "name": "Acme", "source": "gainsight"}
+        }))
+        .unwrap();
+        assert_eq!((r.name.as_str(), r.record_name.as_deref(), r.kind.as_deref()), ("Williams-Sonoma", Some("WS STORES"), Some("merged")));
+        assert_eq!((r.tags, r.family.as_deref(), r.family_name.as_deref()), (vec!["uc_copy".to_string()], Some("v:acme"), Some("Acme")));
     }
 
     #[test]

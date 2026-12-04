@@ -2,6 +2,15 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.23.0
+- **Why:** the Subscribers page listed every subscriber instance as its own customer. Parents, children, demo and test subs, and the SC internal SCM hub were mixed together, and side instances double counted their parent. The vault records now carry a computed kind and family (crawl4ai `subscriber_kind_report.py`, owner overrides in `subscribers/_kind_overrides.json`); this release shows them.
+- **Families (`subscribers.rs`, `src/lib.js`, `src/subscribers.js`, `styles.css`, `index.html`):** `Row` adds `kind`, `tags`, `family`, `family_name` and `record_name`; `name` prefers `display_name`. `subGroups` groups rows into family entries: a head row with its sub-accounts in a collapsible list, or a header for a parent that has no record. Family totals (`subTotals`) leave out churned and `uc_copy` members, and stay "—" when no member has the value. Demo/test subs are names only in their own section at the bottom; the internal SCM hub has its own section. New "Account kind" filter, tag badges (given notice, needs score, provider, UC copy), billions in money values.
+- **Search:** ignores punctuation and matches name, record name, parent, family and ID, so "H&R Block" finds "CW - HR Block". A search that hits a sub-account opens its family.
+- **Record links (`main.js`):** a wikilink in a subscriber record whose target ends in ` - <id>` opens that record and keeps Back history.
+- **Open OneDrive on Mac (`onedrive.rs`):** also starts `OneDrive Sync Service` (`open -g … --args /silentConfig`), because opening the app alone did not bring the service back.
+- **Checked:** macOS, clippy clean, 86 Rust tests (1 new) and 40 JS tests (1 new) pass, `node --check`. The page was rendered in Chromium against the real 880 records through a stubbed Tauri bridge: 605 entries, 77 families (31 without a head record), 25 demo/test, 1 internal; "H&R Block" search checked.
+- **Not verified:** the Tauri app was not run; record wikilink navigation was not clicked in the app; `/silentConfig` on a signed-out Mac (it may show the sign-in window); Windows.
+
 ## 0.22.7
 - **Why:** a collaborator's uploads failed with the account shown as signed in; quitting and reopening OneDrive and re-entering the password fixed it. OneDrive problems recur, so the Hub now offers the restart.
 - **Restart OneDrive (`onedrive.rs`, `lib.rs`, `src/onedrive.js`):** new `restart_onedrive` command and button, click-only. `restart_with` (pure, unit-tested) asks to quit, waits up to 30 s, reopens, waits up to 30 s; never force-quits and never reopens unless the quit was seen. Mac: `NSRunningApplication.terminate` on `com.microsoft.OneDrive` and the separate `com.microsoft.SharePoint-mac` sync service (it outlives the app), then reopens both. Button is on the `uploads_failing` and `pending_stuck` cards, reads "Restarting…" while running, and the last result is added to "Copy details".

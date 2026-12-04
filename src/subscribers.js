@@ -1,9 +1,10 @@
 // Subscribers page. Rows stay in memory until the header Refresh; nothing from them is logged, stored or indexed (record opens are counted, number only).
-import { escapeHtml, SUB_PAGE, SUB_HEALTH, SUB_FILTERS, SUB_SORTS, subDefaults, subRows, subCounts, subOptions, subChips, subDay, subShow, subMoney } from "./lib.js";
+import { escapeHtml, SUB_PAGE, SUB_HEALTH, SUB_FILTERS, SUB_SORTS, SUB_KIND, subDefaults, subRows, subGroups, subCounts, subOptions, subChips, subDay, subShow, subMoney } from "./lib.js";
 
 const $ = (s) => document.querySelector(s);
 const CARDS = [["industry", "By industry"], ["segment", "By segment"], ["health", "By health", SUB_HEALTH], ["risk", "By risk level", ["High", "Medium", "Low", "None", "Can't Save", "Not set"]]];
 const BADGE = { Churned: "churned", "Churn pending": "pending", "Partial churn": "partial", Downsold: "downsold" };
+const TAGS = { given_notice: ["Given notice", "pending"], needs_score: ["Needs score", "downsold"], provider: ["Provider", "downsold"], uc_copy: ["UC copy", "partial"] };
 
 let api, data = null, loading = null, state = subDefaults(), draft = null, query = "", shown = SUB_PAGE, scroll = 0;
 
@@ -21,14 +22,43 @@ function load() {
   return loading;
 }
 
+function badges(r) {
+  const churn = r.churn ?? (r.tags?.includes("churned") ? "Churned" : null);
+  return (churn ? `<span class="sb-badge b-${BADGE[churn] ?? "churned"}">${escapeHtml(churn)}</span>` : "")
+    + (r.tags ?? []).filter((t) => TAGS[t]).map((t) => `<span class="sb-badge b-${TAGS[t][1]}">${TAGS[t][0]}</span>`).join("");
+}
+
 function row(r) {
   const nums = [["Health · risk", `${esc(r.health)} · ${esc(r.risk)}`], ["ARR", subMoney(r.arr)], ["Renewal", escapeHtml(subDay(r.renewal))],
     ["Renewal stage", esc(r.rstage)], ["Locations", esc(r.locations)], ["Active users (30 days)", esc(r.users)]];
   return `<button type="button" class="sb-row" data-sub="${escapeHtml(r.id)}">
-    <span class="sb-top"><strong>${escapeHtml(r.name)}</strong>${r.churn ? `<span class="sb-badge b-${BADGE[r.churn] ?? "churned"}">${escapeHtml(r.churn)}</span>` : ""}<span class="sb-sub">${[r.industry, r.segment, r.stage].map(esc).join(" · ")}</span></span>
+    <span class="sb-top"><strong>${escapeHtml(r.name)}</strong>${badges(r)}<span class="sb-sub">${[r.industry, r.segment, r.stage].map(esc).join(" · ")}</span></span>
     <span class="sb-sub sb-team">AM: ${esc(r.am)} · CSM: ${esc(r.csm)}</span>
     <span class="sb-nums">${nums.map(([l, v]) => `<span><small>${l}</small>${v}</span>`).join("")}</span></button>`;
 }
+
+// One sub-account line inside a family. `hit` marks a row that matched the search or filters.
+const subLine = (r, hit) => `<button type="button" class="sb-subrow${hit ? " sb-hit" : ""}" data-sub="${escapeHtml(r.id)}"><strong>${escapeHtml(r.name)}</strong>${badges(r)}
+  <span class="sb-sub">${escapeHtml(SUB_KIND[r.kind] ?? "—")} · Health ${esc(r.health)} · ${esc(r.wos)} work orders · ${subMoney(r.invoiced)} invoiced</span></button>`;
+
+function entry(e, narrowed) {
+  if (!e.subs.length) return row(e.head);
+  const head = e.head ? row(e.head)
+    : `<div class="sb-row sb-vhead"><span class="sb-top"><strong>${escapeHtml(e.name)}</strong><span class="sb-sub">Family · the parent has no account record</span></span></div>`;
+  const t = e.total, open = narrowed && e.hits.size > 0;
+  return `<div class="sb-fam">${head}<details class="sb-subs"${open ? " open" : ""}><summary>${e.subs.length} sub-account${e.subs.length > 1 ? "s" : ""} · family totals: ${subShow(t.wos)} work orders · ${subMoney(t.invoiced)} invoiced · ${subShow(t.locations)} locations · ${subMoney(t.arr)} ARR</summary>
+    ${e.subs.map((r) => subLine(r, narrowed && e.hits.has(r.id))).join("")}</details></div>`;
+}
+
+// Demo/test: names only, each opens its record page. Internal: full rows, labeled.
+function sides(g) {
+  const demo = g.demo.length ? `<details class="sb-sec"><summary>Demo and test accounts (${g.demo.length}) · not customers</summary><div class="sb-demo">${g.demo.map((r) => `<button type="button" class="sb-subrow" data-sub="${escapeHtml(r.id)}">${escapeHtml(r.name)}</button>`).join("")}</div></details>` : "";
+  const internal = g.internal.length ? `<details class="sb-sec" open><summary>ServiceChannel internal (${g.internal.length}) · not customers</summary>${g.internal.map(row).join("")}</details>` : "";
+  return demo + internal;
+}
+
+// Customer rows only: demo/test, internal and merged sub-accounts are not counted as accounts.
+const customers = (rows) => rows.filter((r) => !["demo_test", "internal", "merged"].includes(r.kind));
 
 function render() {
   const ready = !!data?.found;
@@ -36,7 +66,9 @@ function render() {
   $("#sub-unset").classList.toggle("hidden", ready || !!loading);
   $("#sub-loading").classList.toggle("hidden", ready || !loading);
   if (!ready) return;
-  const list = subRows(data.rows, state, query, today()), chips = subChips(state);
+  const matched = subRows(data.rows, state, query, today()), chips = subChips(state), list = customers(matched);
+  const g = subGroups(matched, data.rows, state.sort), narrowed = !!query.trim() || chips.some(([k]) => k !== "sort");
+  const total = subGroups(data.rows, data.rows).entries.length;
   const latest = data.rows.reduce((m, r) => ((r.updated ?? "") > m ? r.updated : m), "");
   $("#sub-note").innerHTML = `<strong>Internal only.</strong> Latest data: ${escapeHtml(subDay(latest))}.${data.skipped ? ` ${data.skipped} record file(s) could not be read.` : ""}`;
   $("#sub-over").innerHTML = CARDS.map(([key, title, order]) => `<div class="sb-card"><h3>${title}</h3><div class="sb-bars">${(() => {
@@ -48,14 +80,15 @@ function render() {
   $("#sub-fcount").classList.toggle("hidden", !chips.length);
   $("#sub-chips").innerHTML = chips.map(([k, l]) => `<button type="button" class="filter-chip" data-chip="${k}" aria-label="Remove ${escapeHtml(l)}">${escapeHtml(l)} ×</button>`).join("");
   $("#sub-chips").classList.toggle("hidden", !chips.length);
-  $("#sub-count").textContent = `${list.length} of ${data.rows.length} accounts`;
-  $("#sub-list").innerHTML = list.slice(0, shown).map(row).join("")
+  $("#sub-count").textContent = `${g.entries.length} of ${total} accounts and families`;
+  $("#sub-list").innerHTML = g.entries.slice(0, shown).map((e) => entry(e, narrowed)).join("")
     || '<div class="sb-empty"><p><strong>No accounts match.</strong></p><p>Clear the search box or remove a filter.</p><button type="button" class="topbar-btn" data-clear="1">Clear search and filters</button></div>';
-  $("#sub-more").classList.toggle("hidden", list.length <= shown);
-  $("#sub-more").textContent = `Show more (${list.length - shown} left)`;
+  $("#sub-more").classList.toggle("hidden", g.entries.length <= shown);
+  $("#sub-more").textContent = `Show more (${g.entries.length - shown} left)`;
+  $("#sub-side").innerHTML = sides(g);
 }
 
-const applyLabel = () => { $("#sub-apply").textContent = `Apply · ${subRows(data.rows, draft, query, today()).length} results`; };
+const applyLabel = () => { $("#sub-apply").textContent = `Apply · ${subGroups(subRows(data.rows, draft, query, today()), data.rows).entries.length} results`; };
 
 function drawerForm() {
   const select = ({ key, label }) => `<label class="filter-field">${label}<select data-k="${key}"><option value="">All</option>${subOptions(data.rows, key).map((o) => `<option${draft.f[key] === o ? " selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></label>`;

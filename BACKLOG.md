@@ -20,6 +20,8 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 | 2 | TD-6 | Debt | **Verify on Windows**: updater cycle, file watcher with OneDrive, `claude://` deep link, in-app editing (§12 items 0, 1, 2, 5), plus the 0.18.0 OneDrive probes (`tasklist`, `reg query`, no console flash) on a real Windows machine. Needs a Windows tester; builds already ship for it. | 4 | 4 | 8 | Listed as untested across §12; shipping unverified to Windows users. Two teammates were asked on 2026-11-01. |
 | 5 | F-17 | Feature (new) | **OneDrive download check:** detect remote-to-local stalls (teammates' changes not arriving) and a real upload test on Windows. Needs a scheduled writer on another machine, or a Windows sync-state source. | 3 | 4 | 6 | 0.18.0 monitors uploads on macOS only; a Windows machine reports process, sign-in and folder only. |
 | 8 | F-22 | Debt | **Windows "Restart OneDrive" button shipped untested** (on the "Limited checks" card). Needs one real report: does `OneDrive.exe /shutdown` quit it (not in Microsoft docs we found), is the install path found, does it reopen. Users are asked to send "Copy details", which includes the restart result. Also check the same card's "Open OneDrive" button (`cmd /C start`, unverified). Fold into TD-6 when a Windows tester appears. | 3 | 2 | 12 | 2026-12-01: no Windows tester, shipped on user feedback. Mac testing found two restart bugs that simulated tests missed. |
+| 11 | TD-29 | Debt | **Test Open OneDrive on a signed-out Mac.** 0.23.0 starts `OneDrive Sync Service` with `/silentConfig`; on a Mac with no account it may show sign-in or do nothing. | 2 | 1 | 10 | Added with 0.23.0; tested only on a signed-in Mac. |
+| 12 | TD-30 | Debt | **SCM 1.0 work orders may count twice.** Clients connected to the SCM hub over Universal Connector may show the same WOs on the client and the hub record. Check against a real SCM client before using SCM totals. | 2 | 2 | 6 | Seen while reviewing kinds for 0.23.0; the hub is in its own section, not in customer totals. |
 
 (F-16 in Done below is the 0.17.0 usage counters; the open download check was renumbered F-17 on 2026-11-20 to remove the clash.)
 
@@ -56,6 +58,7 @@ Other Dependabot PRs: #11 and #13 passed CI. #10 (`walkdir`) passed Windows; its
 | TD-22 | Fewer synced writes: heartbeat only on change or daily; upload canary moved to the user's own OneDrive | 0.22.2 |
 | F-20 | Landscape map status dot | 0.22.1 |
 | TD-19 | Dependency updates (Dependabot #1-#8) | 0.22.1 |
+| — | Subscribers page: account families, demo/test and internal sections, punctuation-free search | 0.23.0 |
 | — | Subscribers page | 0.22.0 |
 | TD-18 | Updater setting fix (`includeUpdaterJson`) and 0.21.5 CHANGELOG correction | 0.22.0 |
 | — | Confirmation dialog after Transcripts Move | 0.8.3 |

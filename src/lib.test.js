@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { subRows, subCounts, subOptions, subChips, subDefaults, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
+import { subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -291,6 +291,34 @@ test("subRows keeps missing values last in either direction", () => {
   assert.equal(subIds({ sort: "renewal" }), "213");
 });
 
+test("subGroups nests families, finds them from either end, and splits demo and internal", () => {
+  const rows = [
+    { id: "10", name: "Walmart", kind: "standalone", family: "10", wos: 100, arr: 50 },
+    { id: "11", name: "Walmart Canada", kind: "child", family: "10", family_name: "Walmart", wos: 20, arr: 5 },
+    { id: "12", name: "Walmart UC", kind: "merged", family: "10", family_name: "Walmart", tags: ["uc_copy"], wos: 7 },
+    { id: "20", name: "CW - HR Block", kind: "merged", family: "v:cushmanwakefield", family_name: "Cushman & Wakefield", wos: 3 },
+    { id: "21", name: "C&W Facilities", kind: "child", family: "v:cushmanwakefield", family_name: "Cushman & Wakefield", wos: 4, tags: ["churned"] },
+    { id: "30", name: "Solo", kind: "unscored" },
+    { id: "40", name: "TestDE", kind: "demo_test" },
+    { id: "50", name: "ServiceChannel Managed (SCM)", record_name: "ServiceChannel.com, Inc.", kind: "internal" },
+  ];
+  const find = (q, f = {}) => subGroups(subRows(rows, { ...subDefaults(), f }, q, "2026-12-04"), rows);
+  const all = find("");
+  assert.deepEqual(all.entries.map((e) => e.name), ["Cushman & Wakefield", "Solo", "Walmart"]);
+  assert.deepEqual([all.demo.map((r) => r.id), all.internal.map((r) => r.id)], [["40"], ["50"]]);
+  const wm = all.entries.find((e) => e.key === "10");
+  assert.deepEqual([wm.head.id, wm.subs.map((r) => r.id), wm.total.wos, wm.total.arr], ["10", ["11", "12"], 120, 55]);
+  const hr = find("h&r block");
+  assert.deepEqual([hr.entries.length, hr.entries[0].head, hr.entries[0].subs.length, [...hr.entries[0].hits]], [1, null, 2, ["20"]]);
+  assert.equal(hr.entries[0].total.wos, 3, "churned member left out of totals");
+  assert.equal(hr.entries[0].total.arr, null, "no member has ARR: total stays missing");
+  const parent = find("cushman");
+  assert.deepEqual([parent.entries.length, parent.entries[0].subs.length], [1, 2]);
+  assert.deepEqual(find("12").entries.map((e) => e.key), ["10"], "a merged SubId reaches its family");
+  assert.deepEqual(find("servicechannel.com").internal.map((r) => r.id), ["50"], "record name still searchable under a display name");
+  assert.deepEqual(find("", { kind: "Merged sub-account" }).entries.map((e) => e.key), ["v:cushmanwakefield", "10"]);
+});
+
 test("sub overview counts, options, chips and formats", () => {
   assert.deepEqual(subCounts(subSample, "industry"), [["Retail", 2], ["Not set", 1]]);
   assert.deepEqual(subCounts(subSample, "health", ["70–100", "50–69", "Under 50", "No score"]), [["70–100", 1], ["Under 50", 1], ["No score", 1]]);
@@ -299,5 +327,5 @@ test("sub overview counts, options, chips and formats", () => {
   assert.deepEqual(subChips({ f: { churn: "Churned" }, min: "10", max: "", sort: "arr" }).map((c) => c[1]), ["Churn status: Churned", "ARR: $10k to any", "Sort: ARR: highest first"]);
   assert.equal(subDay("2026-08-09"), "August 9, 2026");
   assert.equal(subDay(null), "—");
-  assert.deepEqual([subMoney(null), subMoney(0), subMoney(257000), subMoney(1500000)], ["—", "$0", "$257k", "$1.5M"]);
+  assert.deepEqual([subMoney(null), subMoney(0), subMoney(257000), subMoney(1500000), subMoney(2577900480)], ["—", "$0", "$257k", "$1.5M", "$2.6B"]);
 });

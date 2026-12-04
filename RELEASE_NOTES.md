@@ -1,1 +1,1 @@
-The OneDrive page has a new "Restart OneDrive" button, with clearer steps when uploads fail, and a failed upload no longer shows a second yellow warning. The Windows button is new and untested: if it fails, use "Copy details for Zac" and send what it says.
+The Subscribers page now groups accounts into families, with sub-accounts under their parent, family totals that do not double count, and demo/test and internal accounts in their own sections at the bottom. On Mac, Open OneDrive also starts the OneDrive sync service.
