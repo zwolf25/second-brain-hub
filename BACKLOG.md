@@ -58,6 +58,7 @@ Other Dependabot PRs: #11 and #13 passed CI. #10 (`walkdir`) passed Windows; its
 | TD-22 | Fewer synced writes: heartbeat only on change or daily; upload canary moved to the user's own OneDrive | 0.22.2 |
 | F-20 | Landscape map status dot | 0.22.1 |
 | TD-19 | Dependency updates (Dependabot #1-#8) | 0.22.1 |
+| — | Refresh indicator on every page; Subscribers family cards, churned hidden by default, short dates | 0.23.1 |
 | — | Subscribers page: account families, demo/test and internal sections, punctuation-free search | 0.23.0 |
 | — | Subscribers page | 0.22.0 |
 | TD-18 | Updater setting fix (`includeUpdaterJson`) and 0.21.5 CHANGELOG correction | 0.22.0 |

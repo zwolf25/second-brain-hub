@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
+import { subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -317,6 +317,19 @@ test("subGroups nests families, finds them from either end, and splits demo and 
   assert.deepEqual(find("12").entries.map((e) => e.key), ["10"], "a merged SubId reaches its family");
   assert.deepEqual(find("servicechannel.com").internal.map((r) => r.id), ["50"], "record name still searchable under a display name");
   assert.deepEqual(find("", { kind: "Merged sub-account" }).entries.map((e) => e.key), ["v:cushmanwakefield", "10"]);
+  assert.equal(hr.entries[0].rep.id, "20", "no head: the live sub stands for the family");
+});
+
+test("churned accounts are hidden by default; family totals add users and pick the next renewal", () => {
+  const rows = [{ id: "1", name: "A", churn: "Churned" }, { id: "2", name: "B", tags: ["churned"] }, { id: "3", name: "C" }];
+  const ids = (s) => subRows(rows, { ...subDefaults(), ...s }, "", "2026-12-04").map((r) => r.id).join("");
+  assert.equal(ids({}), "3");
+  assert.equal(ids({ churned: true }), "123");
+  assert.equal(ids({ f: { churn: "Churned" } }), "1");
+  assert.deepEqual(subChips({ ...subDefaults(), churned: true }).map((c) => c[0]), ["churned"]);
+  const t = subTotals([{ users: 5, renewal: "2026-01-01" }, { users: 2, renewal: "2027-03-01" }, { users: 9, renewal: "2026-12-10", tags: ["churned"] }], "2026-12-04");
+  assert.deepEqual([t.users, t.renewal], [7, "2027-03-01"]);
+  assert.equal(subTotals([{ renewal: "2026-01-01" }], "2026-12-04").renewal, "2026-01-01", "only past dates: the latest one");
 });
 
 test("sub overview counts, options, chips and formats", () => {
@@ -325,7 +338,7 @@ test("sub overview counts, options, chips and formats", () => {
   assert.deepEqual(subOptions(subSample, "segment"), ["SMB", "Not set"]);
   assert.deepEqual(subChips(subDefaults()), []);
   assert.deepEqual(subChips({ f: { churn: "Churned" }, min: "10", max: "", sort: "arr" }).map((c) => c[1]), ["Churn status: Churned", "ARR: $10k to any", "Sort: ARR: highest first"]);
-  assert.equal(subDay("2026-08-09"), "August 9, 2026");
+  assert.equal(subDay("2026-08-09"), "Aug 9, 2026");
   assert.equal(subDay(null), "—");
   assert.deepEqual([subMoney(null), subMoney(0), subMoney(257000), subMoney(1500000), subMoney(2577900480)], ["—", "$0", "$257k", "$1.5M", "$2.6B"]);
 });

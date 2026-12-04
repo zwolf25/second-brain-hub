@@ -298,7 +298,10 @@ export const SUB_SORTS = [
   ["users", "Active users: most first", -1], ["tickets", "Open support tickets: most first", -1],
 ];
 
-export const subDefaults = () => ({ f: {}, min: "", max: "", sort: "name" });
+export const subDefaults = () => ({ f: {}, min: "", max: "", sort: "name", churned: false });
+export const subChurned = (r) => r.churn === "Churned" || !!r.tags?.includes("churned");
+/** Churned accounts are hidden unless the user shows them or filters for them. */
+export const subVisible = (rows, state) => (state.churned || state.f.churn === "Churned" ? rows : rows.filter((r) => !subChurned(r)));
 
 // `today` and `renewal` are "YYYY-MM-DD"; both parse as UTC midnight, so the difference is whole days.
 function subInWindow(renewal, window, today) {
@@ -313,7 +316,7 @@ export function subRows(rows, state, query, today) {
   const squash = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const q = squash(query.trim()) || query.trim().toLowerCase();
   const [, , dir] = SUB_SORTS.find((s) => s[0] === state.sort) ?? SUB_SORTS[0];
-  const out = rows.filter((r) => {
+  const out = subVisible(rows, state).filter((r) => {
     if (q && !squash([r.name, r.record_name, r.parent, r.family_name, r.id].filter(Boolean).join(" ")).includes(q)) return false;
     for (const [key, want] of Object.entries(state.f)) {
       if (key === "window" ? !subInWindow(r.renewal, want, today) : subValue(key, r) !== want) return false;
@@ -329,12 +332,14 @@ export function subRows(rows, state, query, today) {
   });
 }
 
-const subCounted = (r) => !r.tags?.includes("churned") && !r.tags?.includes("uc_copy") && r.churn !== "Churned";
+const subCounted = (r) => !subChurned(r) && !r.tags?.includes("uc_copy");
 /** Family totals: churned accounts and Universal Connector copies are left out, as in the vault's family_rollup. */
-export function subTotals(rows) {
+export function subTotals(rows, today = "") {
   // A total stays missing (null) when no counted member has the value, as elsewhere on the page.
   const live = rows.filter(subCounted), sum = (k) => (live.some((r) => r[k] != null) ? live.reduce((t, r) => t + (r[k] ?? 0), 0) : null);
-  return { wos: sum("wos"), invoiced: sum("invoiced"), locations: sum("locations"), arr: sum("arr") };
+  // Renewal: the next upcoming one in the family; if none is upcoming, the latest past one.
+  const dates = live.map((r) => r.renewal).filter(Boolean).sort(), next = dates.find((d) => d >= today);
+  return { wos: sum("wos"), invoiced: sum("invoiced"), locations: sum("locations"), arr: sum("arr"), users: sum("users"), renewal: next ?? dates.at(-1) ?? null };
 }
 
 /**
@@ -343,7 +348,7 @@ export function subTotals(rows) {
  * Demo/test and internal accounts go to their own lists. Name sort orders families by their own name; other sorts keep
  * the position of the family's best-placed matching row.
  */
-export function subGroups(matched, all, sort = "name") {
+export function subGroups(matched, all, sort = "name", today = "") {
   const byId = new Map(all.map((r) => [r.id, r])), members = new Map();
   for (const r of all) if (r.family && r.family !== r.id) members.set(r.family, [...(members.get(r.family) ?? []), r]);
   const entries = new Map(), demo = [], internal = [];
@@ -353,7 +358,9 @@ export function subGroups(matched, all, sort = "name") {
     if (!entries.has(key)) {
       const head = key.startsWith("v:") ? null : byId.get(key) ?? null;
       const subs = [...(members.get(key) ?? [])].sort((a, b) => a.name.localeCompare(b.name));
-      entries.set(key, { key, head, name: head?.name ?? r.family_name ?? key.slice(2), subs, hits: new Set(), total: subs.length ? subTotals(head ? [head, ...subs] : subs) : null });
+      // rep: the row whose health, risk, renewal stage, industry and team stand for the family (the head, else the biggest live sub by ARR).
+      const rep = head ?? [...subs].sort((a, b) => subCounted(b) - subCounted(a) || (b.arr ?? -1) - (a.arr ?? -1))[0];
+      entries.set(key, { key, head, rep, name: head?.name ?? r.family_name ?? key.slice(2), subs, hits: new Set(), total: subs.length ? subTotals(head ? [head, ...subs] : subs, today) : null });
     }
     if (r.id !== key) entries.get(key).hits.add(r.id);
   }
@@ -380,12 +387,13 @@ export function subChips(state) {
   const chips = SUB_FILTERS.filter((f) => state.f[f.key]).map((f) => [f.key, `${f.label}: ${state.f[f.key]}`]);
   const k = (v) => (v === "" ? "any" : `$${v}k`);
   if (state.min !== "" || state.max !== "") chips.push(["arr", `ARR: ${k(state.min)} to ${k(state.max)}`]);
+  if (state.churned) chips.push(["churned", "Including churned"]);
   if (state.sort !== "name") chips.push(["sort", `Sort: ${SUB_SORTS.find((s) => s[0] === state.sort)[1]}`]);
   return chips;
 }
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-/** "2026-08-09" -> "August 9, 2026"; anything else unchanged, missing -> "—". */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-08-09" -> "Aug 9, 2026"; anything else unchanged, missing -> "—". */
 export function subDay(v) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v ?? "");
   return m && MONTHS[m[2] - 1] ? `${MONTHS[m[2] - 1]} ${Number(m[3])}, ${m[1]}` : v || "—";

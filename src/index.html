@@ -282,7 +282,7 @@
       <!-- Subscribers: portfolio overview and account list from the shared vault's subscribers/data. Read-only. -->
       <section id="subscribers-view" class="skills-view hidden">
         <div id="sub-page" class="sb-page">
-          <p id="sub-loading" class="muted hidden">Loading subscriber records…</p>
+          <div id="sub-loading" class="sb-skel hidden" role="status" aria-busy="true" aria-label="Loading subscriber records"><div class="sb-skel-grid"><i></i><i></i><i></i><i></i></div><i class="sb-skel-row"></i><i class="sb-skel-row"></i><i class="sb-skel-row"></i><i class="sb-skel-row"></i></div>
           <div id="sub-unset" class="sb-empty hidden">
             <p><strong>Subscriber records were not found.</strong></p>
             <p>Open Settings and choose the shared Second Brain's raw folder, then press Refresh. Records are read from the <code>subscribers</code> folder beside it.</p>
@@ -411,10 +411,6 @@
       </div>
       <div id="row-menu" class="row-menu hidden" role="menu"></div>
 
-      <div id="loading-overlay" class="loading-overlay hidden">
-        <div class="spinner" aria-hidden="true"></div>
-        <span>Loading…</span>
-      </div>
     </main>
   </body>
 </html>

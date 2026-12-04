@@ -1650,12 +1650,21 @@ skillsList.addEventListener("click", (e) => {
   if (btn) launchClaudeCommand(`/${btn.dataset.skill}`);
 });
 
-// Manual-refresh loading overlay — gated behind the click so it only covers
-// the window for a user-initiated reindex, not the sub-300ms background
-// reindexes a file-watcher event triggers on its own.
-const loadingOverlay = document.querySelector("#loading-overlay");
+// Header Refresh indicator, the same on every page: the visible page fades and a bar runs under the header until every
+// refresh job started by the click has finished (not only the reindex). Only the click starts it, so the short background
+// reindexes a file-watcher event triggers show nothing. A job that never settles is dropped after 2 minutes.
 const reindexBtn = document.querySelector("#reindex-btn");
-let awaitingManualRefresh = false;
+let awaitingManualRefresh = null, refreshJobs = 0;
+function trackRefresh(job) {
+  refreshJobs++;
+  document.body.classList.add("refreshing");
+  reindexBtn.disabled = true;
+  Promise.race([Promise.resolve(job).catch(() => {}), new Promise((r) => setTimeout(r, 120000))]).finally(() => {
+    if (--refreshJobs) return;
+    document.body.classList.remove("refreshing");
+    reindexBtn.disabled = false;
+  });
+}
 
 function renderStatus(status) {
   if (status.state === "indexing") {
@@ -1667,9 +1676,8 @@ function renderStatus(status) {
   }
 
   if (awaitingManualRefresh && status.state !== "indexing") {
-    awaitingManualRefresh = false;
-    loadingOverlay.classList.add("hidden");
-    reindexBtn.disabled = false;
+    awaitingManualRefresh();
+    awaitingManualRefresh = null;
   }
 }
 
@@ -2097,16 +2105,14 @@ window.addEventListener("DOMContentLoaded", async () => {
   document.querySelector("#settings-badge").addEventListener("click", showSettingsView);
 
   document.querySelector("#reindex-btn").addEventListener("click", () => {
-    awaitingManualRefresh = true;
-    loadingOverlay.classList.remove("hidden");
-    reindexBtn.disabled = true;
+    trackRefresh(new Promise((done) => { awaitingManualRefresh = done; }));
     invoke("reindex_now");
-    if (!pipelineView.classList.contains("hidden")) recheckPipeline(); // header Refresh also rechecks Market Intel
+    if (!pipelineView.classList.contains("hidden")) trackRefresh(recheckPipeline()); // header Refresh also rechecks Market Intel
     else preloadPipeline(); // and the sidebar badge, which otherwise waits for the hourly reload
-    refreshSubscribers(!subscribersView.classList.contains("hidden"));
-    if (!document.querySelector("#onedrive-view").classList.contains("hidden")) refreshOneDrive({ manual: true }); // and re-checks OneDrive
-    invoke("refresh_plugin_drift").then(renderSkillsBadge);
-    renderLinkHealth(); // reads the wikis folder directly, so it also updates the tab's count badge
+    trackRefresh(refreshSubscribers(!subscribersView.classList.contains("hidden")));
+    if (!document.querySelector("#onedrive-view").classList.contains("hidden")) trackRefresh(refreshOneDrive({ manual: true })); // and re-checks OneDrive
+    trackRefresh(invoke("refresh_plugin_drift").then(renderSkillsBadge));
+    trackRefresh(renderLinkHealth()); // reads the wikis folder directly, so it also updates the tab's count badge
   });
 
   document.querySelector("#transcripts-btn").addEventListener("click", showTranscriptsView);

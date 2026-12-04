@@ -1,1 +1,1 @@
-The Subscribers page now groups accounts into families, with sub-accounts under their parent, family totals that do not double count, and demo/test and internal accounts in their own sections at the bottom. On Mac, Open OneDrive also starts the OneDrive sync service.
+Refresh now fades the page and shows a progress bar until everything has reloaded, on every page. On Subscribers, families show the same details as single accounts and expand to full cards for each sub-account, churned accounts are hidden unless you choose to show them, and dates are shorter.

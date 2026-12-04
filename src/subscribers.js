@@ -1,10 +1,11 @@
 // Subscribers page. Rows stay in memory until the header Refresh; nothing from them is logged, stored or indexed (record opens are counted, number only).
-import { escapeHtml, SUB_PAGE, SUB_HEALTH, SUB_FILTERS, SUB_SORTS, SUB_KIND, subDefaults, subRows, subGroups, subCounts, subOptions, subChips, subDay, subShow, subMoney } from "./lib.js";
+import { escapeHtml, SUB_PAGE, SUB_HEALTH, SUB_FILTERS, SUB_SORTS, SUB_KIND, subDefaults, subVisible, subRows, subGroups, subCounts, subOptions, subChips, subDay, subShow, subMoney } from "./lib.js";
 
 const $ = (s) => document.querySelector(s);
 const CARDS = [["industry", "By industry"], ["segment", "By segment"], ["health", "By health", SUB_HEALTH], ["risk", "By risk level", ["High", "Medium", "Low", "None", "Can't Save", "Not set"]]];
 const BADGE = { Churned: "churned", "Churn pending": "pending", "Partial churn": "partial", Downsold: "downsold" };
-const TAGS = { given_notice: ["Given notice", "pending"], needs_score: ["Needs score", "downsold"], provider: ["Provider", "downsold"], uc_copy: ["UC copy", "partial"] };
+// given_notice is not shown: every such record is already "Churn pending".
+const TAGS = { needs_score: ["Needs score", "downsold"], provider: ["Provider", "downsold"], uc_copy: ["UC copy", "partial"] };
 
 let api, data = null, loading = null, state = subDefaults(), draft = null, query = "", shown = SUB_PAGE, scroll = 0;
 
@@ -28,26 +29,33 @@ function badges(r) {
     + (r.tags ?? []).filter((t) => TAGS[t]).map((t) => `<span class="sb-badge b-${TAGS[t][1]}">${TAGS[t][0]}</span>`).join("");
 }
 
-function row(r) {
-  const nums = [["Health · risk", `${esc(r.health)} · ${esc(r.risk)}`], ["ARR", subMoney(r.arr)], ["Renewal", escapeHtml(subDay(r.renewal))],
-    ["Renewal stage", esc(r.rstage)], ["Locations", esc(r.locations)], ["Active users (30 days)", esc(r.users)]];
-  return `<button type="button" class="sb-row" data-sub="${escapeHtml(r.id)}">
-    <span class="sb-top"><strong>${escapeHtml(r.name)}</strong>${badges(r)}<span class="sb-sub">${[r.industry, r.segment, r.stage].map(esc).join(" · ")}</span></span>
-    <span class="sb-sub sb-team">AM: ${esc(r.am)} · CSM: ${esc(r.csm)}</span>
-    <span class="sb-nums">${nums.map(([l, v]) => `<span><small>${l}</small>${v}</span>`).join("")}</span></button>`;
+// A lifecycle stage of "Given Notice" repeats the churn badge, so it is left out when the badge shows.
+const repeats = (r, stage) => !!r.churn && /given notice|churn/i.test(stage ?? "");
+
+// The card body shared by accounts and families. `o` overrides values (family totals), the title, the badges and the kind label.
+function fields(r, o = {}) {
+  const v = { ...r, ...o };
+  const nums = [["Health · risk", `${esc(v.health)} · ${esc(v.risk)}`], ["ARR", subMoney(v.arr)], ["Renewal", escapeHtml(subDay(v.renewal))],
+    ["Renewal stage", esc(v.rstage)], ["Locations", esc(v.locations)], ["Active users (30d)", esc(v.users)]];
+  const kind = o.kind ? `${escapeHtml(o.kind)} · ` : "";
+  return `<span class="sb-top"><strong>${escapeHtml(v.name)}</strong>${o.badges ?? badges(r)}<span class="sb-sub">${kind}${[v.industry, v.segment, repeats(r, v.stage) ? null : v.stage].filter((x, i) => i < 2 || x).map(esc).join(" · ")}</span></span>
+    <span class="sb-sub sb-team">AM: ${esc(v.am)} · CSM: ${esc(v.csm)}</span>
+    <span class="sb-nums">${nums.map(([l, x]) => `<span title="${l}: ${x}"><small>${l}</small>${x}</span>`).join("")}</span>`;
 }
 
-// One sub-account line inside a family. `hit` marks a row that matched the search or filters.
-const subLine = (r, hit) => `<button type="button" class="sb-subrow${hit ? " sb-hit" : ""}" data-sub="${escapeHtml(r.id)}"><strong>${escapeHtml(r.name)}</strong>${badges(r)}
-  <span class="sb-sub">${escapeHtml(SUB_KIND[r.kind] ?? "—")} · Health ${esc(r.health)} · ${esc(r.wos)} work orders · ${subMoney(r.invoiced)} invoiced</span></button>`;
+const row = (r, cls = "", kind = "") => `<button type="button" class="sb-row${cls}" data-sub="${escapeHtml(r.id)}">${fields(r, { kind })}</button>`;
 
+// A family is one card with the same fields as an account (sums for ARR, locations and users; the next renewal; the rest from
+// the head). Clicking it shows every member as a full account card. `hits` marks members that matched the search or filters.
 function entry(e, narrowed) {
   if (!e.subs.length) return row(e.head);
-  const head = e.head ? row(e.head)
-    : `<div class="sb-row sb-vhead"><span class="sb-top"><strong>${escapeHtml(e.name)}</strong><span class="sb-sub">Family · the parent has no account record</span></span></div>`;
-  const t = e.total, open = narrowed && e.hits.size > 0;
-  return `<div class="sb-fam">${head}<details class="sb-subs"${open ? " open" : ""}><summary>${e.subs.length} sub-account${e.subs.length > 1 ? "s" : ""} · family totals: ${subShow(t.wos)} work orders · ${subMoney(t.invoiced)} invoiced · ${subShow(t.locations)} locations · ${subMoney(t.arr)} ARR</summary>
-    ${e.subs.map((r) => subLine(r, narrowed && e.hits.has(r.id))).join("")}</details></div>`;
+  const t = e.total, members = e.head ? [e.head, ...e.subs] : e.subs, open = narrowed && e.hits.size > 0;
+  const head = fields(e.rep, { name: e.name, arr: t.arr, locations: t.locations, users: t.users, renewal: t.renewal,
+    badges: `<span class="sb-badge b-family">Family · ${members.length} accounts</span>` });
+  const kids = members.map((r) => row(r, ` sb-kid${narrowed && e.hits.has(r.id) ? " sb-hit" : ""}`, r === e.head ? "Parent account" : SUB_KIND[r.kind] ?? ""));
+  return `<details class="sb-fam"${open ? " open" : ""}><summary class="sb-row">${head}
+    <span class="sb-more">${members.length} accounts · ${subShow(t.wos)} work orders · ${subMoney(t.invoiced)} invoiced${e.head ? "" : " · the parent has no account record"}</span></summary>
+    <div class="sb-kids">${kids.join("")}</div></details>`;
 }
 
 // Demo/test: names only, each opens its record page. Internal: full rows, labeled.
@@ -61,14 +69,16 @@ function sides(g) {
 const customers = (rows) => rows.filter((r) => !["demo_test", "internal", "merged"].includes(r.kind));
 
 function render() {
+  // First load: a skeleton. A header Refresh keeps the rows up, faded by the shared refresh indicator (main.js).
   const ready = !!data?.found;
   $("#sub-body").classList.toggle("hidden", !ready);
   $("#sub-unset").classList.toggle("hidden", ready || !!loading);
   $("#sub-loading").classList.toggle("hidden", ready || !loading);
   if (!ready) return;
+  const visible = subVisible(data.rows, state);
   const matched = subRows(data.rows, state, query, today()), chips = subChips(state), list = customers(matched);
-  const g = subGroups(matched, data.rows, state.sort), narrowed = !!query.trim() || chips.some(([k]) => k !== "sort");
-  const total = subGroups(data.rows, data.rows).entries.length;
+  const g = subGroups(matched, visible, state.sort, today()), narrowed = !!query.trim() || chips.some(([k]) => k !== "sort" && k !== "churned");
+  const total = subGroups(visible, visible).entries.length;
   const latest = data.rows.reduce((m, r) => ((r.updated ?? "") > m ? r.updated : m), "");
   $("#sub-note").innerHTML = `<strong>Internal only.</strong> Latest data: ${escapeHtml(subDay(latest))}.${data.skipped ? ` ${data.skipped} record file(s) could not be read.` : ""}`;
   $("#sub-over").innerHTML = CARDS.map(([key, title, order]) => `<div class="sb-card"><h3>${title}</h3><div class="sb-bars">${(() => {
@@ -80,7 +90,7 @@ function render() {
   $("#sub-fcount").classList.toggle("hidden", !chips.length);
   $("#sub-chips").innerHTML = chips.map(([k, l]) => `<button type="button" class="filter-chip" data-chip="${k}" aria-label="Remove ${escapeHtml(l)}">${escapeHtml(l)} ×</button>`).join("");
   $("#sub-chips").classList.toggle("hidden", !chips.length);
-  $("#sub-count").textContent = `${g.entries.length} of ${total} accounts and families`;
+  $("#sub-count").textContent = `${g.entries.length} of ${total} accounts and families${visible === data.rows ? "" : " · churned accounts hidden (Filter to show)"}`;
   $("#sub-list").innerHTML = g.entries.slice(0, shown).map((e) => entry(e, narrowed)).join("")
     || '<div class="sb-empty"><p><strong>No accounts match.</strong></p><p>Clear the search box or remove a filter.</p><button type="button" class="topbar-btn" data-clear="1">Clear search and filters</button></div>';
   $("#sub-more").classList.toggle("hidden", g.entries.length <= shown);
@@ -88,12 +98,12 @@ function render() {
   $("#sub-side").innerHTML = sides(g);
 }
 
-const applyLabel = () => { $("#sub-apply").textContent = `Apply · ${subGroups(subRows(data.rows, draft, query, today()), data.rows).entries.length} results`; };
+const applyLabel = () => { $("#sub-apply").textContent = `Apply · ${subGroups(subRows(data.rows, draft, query, today()), subVisible(data.rows, draft)).entries.length} results`; };
 
 function drawerForm() {
   const select = ({ key, label }) => `<label class="filter-field">${label}<select data-k="${key}"><option value="">All</option>${subOptions(data.rows, key).map((o) => `<option${draft.f[key] === o ? " selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></label>`;
   const bound = (k, l) => `<input type="number" min="0" data-arr="${k}" placeholder="${l}" aria-label="ARR ${l.toLowerCase()}, thousands" value="${escapeHtml(draft[k])}">`;
-  $("#sub-fbody").innerHTML = `${SUB_FILTERS.map(select).join("")}<div class="filter-field">ARR range ($k)<span class="sb-range">${bound("min", "Min")}${bound("max", "Max")}</span></div>
+  $("#sub-fbody").innerHTML = `<label class="filter-field sb-check"><input type="checkbox" data-churned="1"${draft.churned ? " checked" : ""}> Show churned accounts</label>${SUB_FILTERS.map(select).join("")}<div class="filter-field">ARR range ($k)<span class="sb-range">${bound("min", "Min")}${bound("max", "Max")}</span></div>
     <fieldset class="filter-field filter-sort"><legend>Sort</legend>${SUB_SORTS.map(([k, l]) => `<label><input type="radio" name="sub-sort" value="${k}"${draft.sort === k ? " checked" : ""}> ${l}</label>`).join("")}</fieldset>`;
   applyLabel();
 }
@@ -121,10 +131,10 @@ export function backToSubscribers() {
   $("#sub-page").scrollTop = scroll;
 }
 
-/** Header Refresh. */
+/** Header Refresh. Returns the reload, so the refresh indicator waits for it. */
 export function refreshSubscribers(visible) {
-  if (!visible) { data = null; return; }
-  load();
+  if (!visible) { data = null; return null; }
+  return load();
 }
 
 export function initSubscribers(deps) {
@@ -141,7 +151,7 @@ export function initSubscribers(deps) {
     }
     if (t.dataset.chip) {
       const k = t.dataset.chip;
-      if (k === "arr") state.min = state.max = ""; else if (k === "sort") state.sort = "name"; else delete state.f[k];
+      if (k === "arr") state.min = state.max = ""; else if (k === "sort") state.sort = "name"; else if (k === "churned") state.churned = false; else delete state.f[k];
       return redraw();
     }
     if (t.dataset.clear) { state = subDefaults(); query = ""; $("#sub-q").value = ""; return redraw(); }
@@ -156,7 +166,8 @@ export function initSubscribers(deps) {
   $("#sub-q").addEventListener("input", (e) => { query = e.target.value; redraw(); });
   $("#sub-fbody").addEventListener("input", (e) => {
     const t = e.target;
-    if (t.dataset.k) { if (t.value) draft.f[t.dataset.k] = t.value; else delete draft.f[t.dataset.k]; }
+    if (t.dataset.churned) draft.churned = t.checked;
+    else if (t.dataset.k) { if (t.value) draft.f[t.dataset.k] = t.value; else delete draft.f[t.dataset.k]; }
     else if (t.dataset.arr) draft[t.dataset.arr] = t.value;
     else if (t.name === "sub-sort") draft.sort = t.value;
     applyLabel();
