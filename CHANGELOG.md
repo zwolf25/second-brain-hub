@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.24.0
+- **Why:** there was no way to find subscribers by the add-on modules turned on for them.
+- **Add-on module filters (`subscribers.rs`, `lib.js`, `subscribers.js`, `styles.css`):** `Row` adds `modules` from the record's `extra.upsell_modules`. The Filter panel has one select per module: Enabled or partial, Enabled, Partial, Not enabled, Unknown. It reflects feature flags only, not purchase or usage. Records show the same status in an "Add-on Modules" table, written by the vault sync.
+- **Open OneDrive on Mac (`onedrive.rs`, TD-29):** the sync service is started only when an account is signed in.
+- **Checked:** macOS, JS and Rust tests, clippy. The drawer markup was screenshotted in headless Chrome with the app styles, dark mode only.
+- **Not verified:** the Tauri app was not run; light mode; a signed-out Mac; Windows.
+
 ## 0.23.1
 - **Why:** Zac's review of 0.23.0. Refresh left stale rows on screen with no sign of loading. "Churn pending" and "Given notice" said the same thing twice on a card. Dates were long, a number label wrapped, family cards lacked the account fields, and churned accounts cluttered the list.
 - **Refresh indicator, every page (`main.js`, `styles.css`, `index.html`):** the full-window "Loading…" overlay is gone. It closed when the reindex finished, before Market Intel or Subscribers had reloaded. `trackRefresh` counts the jobs a header Refresh starts: reindex, Market Intel recheck, Subscribers reload, OneDrive check, plugin drift, link health. Until all of them settle (or 2 minutes pass), `body.refreshing` fades the visible page and runs a bar under the header.

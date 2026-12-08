@@ -3,6 +3,7 @@
 use anyhow::{bail, Context, Result};
 use serde::Serialize;
 use serde_json::Value;
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::render;
@@ -42,6 +43,8 @@ pub struct Row {
     pub family_name: Option<String>,
     /// The record's own name when `name` shows a display name.
     pub record_name: Option<String>,
+    /// Add-on module name to "Enabled", "Partial" or "Not enabled" (feature flags only). Empty without flag data.
+    pub modules: BTreeMap<String, String>,
 }
 
 #[derive(Serialize, Debug, Default)]
@@ -123,6 +126,9 @@ fn row_from(d: &Value) -> Option<Row> {
         rstage: shown(&renew["renewal_stage"]),
         prob: shown(&renew["renewal_probability"]),
         updated: text(&d["last_updated"]),
+        modules: x["upsell_modules"].as_object()
+            .map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), text(&v["status"])?))).collect())
+            .unwrap_or_default(),
     })
 }
 
@@ -190,6 +196,10 @@ mod tests {
         assert_eq!((r.risk.as_deref(), r.rstage.as_deref(), r.churn.as_deref()), (Some("Can't Save"), Some("Lost - Given Notice"), Some("Churn pending")));
         assert_eq!((r.csm, r.stage, r.renewal, r.tickets, r.wos), (None, None, None, None, Some(0.0)));
         assert!(row_from(&json!({"subscriber_name": "No id"})).is_none());
+        assert!(r.modules.is_empty());
+        let m = row_from(&json!({"subscriber_id": "1", "subscriber_name": "M",
+            "extra": {"upsell_modules": {"Projects": {"status": "Partial", "missing": ["X"]}}}})).unwrap();
+        assert_eq!(m.modules.get("Projects").map(String::as_str), Some("Partial"));
         assert_eq!((r.kind, r.tags.len(), r.family, r.record_name), (None, 0, None, None));
     }
 

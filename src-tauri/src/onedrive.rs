@@ -493,7 +493,9 @@ pub fn open_app() -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let r = {
         let r = Command::new("open").args(["-a", "OneDrive"]).status();
-        run("open", &["-g", "/Applications/OneDrive.app/Contents/OneDrive Sync Service.app", "--args", "/silentConfig"]);
+        if is_signed_in() {
+            run("open", &["-g", "/Applications/OneDrive.app/Contents/OneDrive Sync Service.app", "--args", "/silentConfig"]);
+        }
         r
     };
     #[cfg(target_os = "windows")]

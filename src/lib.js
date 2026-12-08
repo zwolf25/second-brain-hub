@@ -282,12 +282,18 @@ export const SUB_NONE = "Not set";
 export const SUB_KIND = { standalone: "Standalone", child: "Child account", merged: "Merged sub-account", unscored: "Unscored", demo_test: "Demo/test", internal: "ServiceChannel internal" };
 export const subHealthBand = (h) => (h == null ? SUB_HEALTH[3] : h >= 70 ? SUB_HEALTH[0] : h >= 50 ? SUB_HEALTH[1] : SUB_HEALTH[2]);
 
+// Add-on modules, named as in the vault's records (extra.upsell_modules). Feature-flag enablement, not purchase or usage.
+export const SUB_MODULES = ["Site Planning", "Supply Manager", "Projects", "Inventory Manager", "Refrigerant Tracking", "Budget Insights", "Field Technician Manager (FTM)", "EasyPay"];
+const SUB_ANY_ON = "Enabled or partial";
+export const SUB_MODULE_VALUES = [SUB_ANY_ON, "Enabled", "Partial", "Not enabled", "Unknown"];
+
 // Drawer selects, in order. `get` returns the value a row is filtered and counted by.
 export const SUB_FILTERS = [
   ["industry", "Industry"], ["segment", "Segment"], ["stage", "Lifecycle stage"], ["churn", "Churn status"],
   ["health", "Health range", (r) => subHealthBand(r.health)], ["risk", "Risk level"], ["am", "Account manager"], ["csm", "CSM"],
   ["phase", "Release phase"], ["scm2", "SCM 2.0", (r) => (r.scm2 == null ? null : r.scm2 ? "Yes" : "No")],
   ["rstage", "Renewal stage"], ["window", "Renewal window"], ["kind", "Account kind", (r) => SUB_KIND[r.kind]],
+  ...SUB_MODULES.map((m) => [`m:${m}`, m, (r) => r.modules?.[m] ?? "Unknown"]),
 ].map(([key, label, get]) => ({ key, label, get: get ?? ((r) => r[key]) }));
 const subValue = (key, r) => SUB_FILTERS.find((f) => f.key === key).get(r) ?? SUB_NONE;
 
@@ -319,7 +325,9 @@ export function subRows(rows, state, query, today) {
   const out = subVisible(rows, state).filter((r) => {
     if (q && !squash([r.name, r.record_name, r.parent, r.family_name, r.id].filter(Boolean).join(" ")).includes(q)) return false;
     for (const [key, want] of Object.entries(state.f)) {
-      if (key === "window" ? !subInWindow(r.renewal, want, today) : subValue(key, r) !== want) return false;
+      if (key === "window") { if (!subInWindow(r.renewal, want, today)) return false; continue; }
+      const have = subValue(key, r);
+      if (want === SUB_ANY_ON ? have !== "Enabled" && have !== "Partial" : have !== want) return false;
     }
     if (state.min !== "" && !(r.arr != null && r.arr >= state.min * 1000)) return false;
     return state.max === "" || (r.arr != null && r.arr <= state.max * 1000);
@@ -380,6 +388,7 @@ export function subCounts(rows, key, order) {
 export function subOptions(rows, key) {
   if (key === "health") return SUB_HEALTH;
   if (key === "window") return SUB_WINDOWS;
+  if (key.startsWith("m:")) return SUB_MODULE_VALUES;
   return [...new Set(rows.map((r) => subValue(key, r)))].sort((a, b) => (a === SUB_NONE) - (b === SUB_NONE) || a.localeCompare(b));
 }
 

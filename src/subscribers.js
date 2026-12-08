@@ -103,7 +103,7 @@ const applyLabel = () => { $("#sub-apply").textContent = `Apply · ${subGroups(s
 function drawerForm() {
   const select = ({ key, label }) => `<label class="filter-field">${label}<select data-k="${key}"><option value="">All</option>${subOptions(data.rows, key).map((o) => `<option${draft.f[key] === o ? " selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></label>`;
   const bound = (k, l) => `<input type="number" min="0" data-arr="${k}" placeholder="${l}" aria-label="ARR ${l.toLowerCase()}, thousands" value="${escapeHtml(draft[k])}">`;
-  $("#sub-fbody").innerHTML = `<label class="filter-field sb-check"><input type="checkbox" data-churned="1"${draft.churned ? " checked" : ""}> Show churned accounts</label>${SUB_FILTERS.map(select).join("")}<div class="filter-field">ARR range ($k)<span class="sb-range">${bound("min", "Min")}${bound("max", "Max")}</span></div>
+  $("#sub-fbody").innerHTML = `<label class="filter-field sb-check"><input type="checkbox" data-churned="1"${draft.churned ? " checked" : ""}> Show churned accounts</label>${SUB_FILTERS.filter((f) => !f.key.startsWith("m:")).map(select).join("")}<fieldset class="filter-field filter-group"><legend>Add-on modules (feature flags, not purchase or usage)</legend>${SUB_FILTERS.filter((f) => f.key.startsWith("m:")).map(select).join("")}</fieldset><div class="filter-field">ARR range ($k)<span class="sb-range">${bound("min", "Min")}${bound("max", "Max")}</span></div>
     <fieldset class="filter-field filter-sort"><legend>Sort</legend>${SUB_SORTS.map(([k, l]) => `<label><input type="radio" name="sub-sort" value="${k}"${draft.sort === k ? " checked" : ""}> ${l}</label>`).join("")}</fieldset>`;
   applyLabel();
 }
