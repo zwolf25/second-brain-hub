@@ -344,11 +344,11 @@ test("sub overview counts, options, chips and formats", () => {
 });
 
 test("subRows filters by add-on module enablement", () => {
-  const rows = [{ id: "1", name: "a", modules: { Projects: "Enabled", EasyPay: "Enabled" } }, { id: "2", name: "b", modules: { Projects: "Partial" } },
+  const rows = [{ id: "1", name: "a", modules: { Projects: "Enabled", EasyPay: "Enabled" } }, { id: "2", name: "b", modules: { Projects: "Enabled" } },
     { id: "3", name: "c", modules: { Projects: "Not enabled" } }, { id: "4", name: "d" }];
   const ids = (f) => subRows(rows, { ...subDefaults(), f }, "", "2026-12-07").map((r) => r.id).join("");
-  assert.equal(ids({ "m:Projects": "Enabled or partial" }), "12");
-  assert.equal(ids({ "m:Projects": "Partial" }), "2");
+  assert.equal(ids({ "m:Projects": "Enabled" }), "12");
+  assert.equal(ids({ "m:Projects": "Not enabled" }), "3");
   assert.equal(ids({ "m:Projects": "Unknown" }), "4");
-  assert.equal(ids({ "m:Projects": "Enabled or partial", "m:EasyPay": "Enabled" }), "1");
+  assert.equal(ids({ "m:Projects": "Enabled", "m:EasyPay": "Enabled" }), "1");
 });

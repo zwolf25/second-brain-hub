@@ -2,6 +2,12 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.24.1
+- **Why:** users could not tell what "Enabled" and "Partial" meant in the filter.
+- **Module filter (`lib.js`, `subscribers.js`):** values are Enabled (main flag on), Not enabled, Unknown. "Enabled or partial" and "Partial" are gone. Record pages show Enabled (fully) or (partially) with the missing flags (vault sync).
+- **Checked:** macOS, JS and Rust tests, clippy.
+- **Not verified:** the Tauri app was not run; Windows.
+
 ## 0.24.0
 - **Why:** there was no way to find subscribers by the add-on modules turned on for them.
 - **Add-on module filters (`subscribers.rs`, `lib.js`, `subscribers.js`, `styles.css`):** `Row` adds `modules` from the record's `extra.upsell_modules`. The Filter panel has one select per module: Enabled or partial, Enabled, Partial, Not enabled, Unknown. It reflects feature flags only, not purchase or usage. Records show the same status in an "Add-on Modules" table, written by the vault sync.

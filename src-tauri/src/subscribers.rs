@@ -43,7 +43,7 @@ pub struct Row {
     pub family_name: Option<String>,
     /// The record's own name when `name` shows a display name.
     pub record_name: Option<String>,
-    /// Add-on module name to "Enabled", "Partial" or "Not enabled" (feature flags only). Empty without flag data.
+    /// Add-on module name to "Enabled" or "Not enabled" (feature flags only). Empty without flag data.
     pub modules: BTreeMap<String, String>,
 }
 

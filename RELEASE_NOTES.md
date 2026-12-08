@@ -1,1 +1,1 @@
-On Subscribers, you can now filter by add-on module (Enabled or Partial), and each record shows a module table. This reflects feature flags only, not what a customer pays for or uses.
+The add-on module filter on Subscribers is now Enabled or Not enabled, where Enabled means the module's main feature flag is on. Each record still shows whether it is fully or partially enabled; none of this reflects what a customer pays for or uses.
