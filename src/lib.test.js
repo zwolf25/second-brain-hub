@@ -347,8 +347,8 @@ test("subRows filters by add-on module enablement", () => {
   const rows = [{ id: "1", name: "a", modules: { Projects: "Enabled", EasyPay: "Enabled" } }, { id: "2", name: "b", modules: { Projects: "Enabled" } },
     { id: "3", name: "c", modules: { Projects: "Not enabled" } }, { id: "4", name: "d" }];
   const ids = (f) => subRows(rows, { ...subDefaults(), f }, "", "2026-12-07").map((r) => r.id).join("");
-  assert.equal(ids({ "m:Projects": "Enabled" }), "12");
-  assert.equal(ids({ "m:Projects": "Not enabled" }), "3");
-  assert.equal(ids({ "m:Projects": "Unknown" }), "4");
-  assert.equal(ids({ "m:Projects": "Enabled", "m:EasyPay": "Enabled" }), "1");
+  assert.equal(ids({ mods: ["Projects"] }), "12");
+  assert.equal(ids({ mods: ["Projects", "EasyPay"] }), "1");
+  assert.equal(ids({ mods: ["Asset Validation"] }), "");
+  assert.deepEqual(subChips({ ...subDefaults(), f: { mods: ["Projects", "EasyPay"] } }).map((c) => c[1]), ["Add-on modules: Projects, EasyPay"]);
 });

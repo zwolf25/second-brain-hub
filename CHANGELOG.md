@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.24.2
+- **Why:** Implementation sent the feature flags for Asset Validation and NPL/MMU Validation (task fuit1). Fourteen one-per-module selects would have crowded the Filter panel.
+- **Add-on modules (`lib.js`, `subscribers.js`, `lib.test.js`):** `SUB_MODULES` adds Asset Validation and NPL/MMU Validation. The per-module selects are replaced by one "Add-on modules" dropdown of checkboxes (a `<details>` styled as a select, `.sb-multi` in `styles.css`; `state.f.mods`, an array): an account must have every selected module Enabled. The Not enabled and Unknown options are gone. One chip lists the selection. `SUB_MODULE_VALUES` and the `m:` filter keys are removed. The test is rewritten for the array.
+- **Owner side (outside this repo):** `module_ff_map.json` gains both modules; Asset Validation's anchor is a list (any of four flags), which the sync now supports.
+- **Checked:** macOS, 42 JS tests pass. No Rust change (`modules` is already a free-form map).
+- **Not verified:** the Tauri app was not run; the drawer markup (`<details>` group, checkbox layout) was not viewed; light mode; Windows.
+
 ## 0.24.1
 - **Why:** users could not tell what "Enabled" and "Partial" meant in the filter.
 - **Module filter (`lib.js`, `subscribers.js`):** values are Enabled (main flag on), Not enabled, Unknown. "Enabled or partial" and "Partial" are gone. Record pages show Enabled (fully) or (partially) with the missing flags (vault sync).

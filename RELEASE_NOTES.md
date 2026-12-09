@@ -1,1 +1,1 @@
-The add-on module filter on Subscribers is now Enabled or Not enabled, where Enabled means the module's main feature flag is on. Each record still shows whether it is fully or partially enabled; none of this reflects what a customer pays for or uses.
+Subscribers now shows two more add-on modules, Asset Validation and NPL/MMU Validation. The module filters are one "Add-on modules" list: tick several to see accounts that have all of them enabled.

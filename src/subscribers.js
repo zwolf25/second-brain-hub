@@ -1,5 +1,5 @@
 // Subscribers page. Rows stay in memory until the header Refresh; nothing from them is logged, stored or indexed (record opens are counted, number only).
-import { escapeHtml, SUB_PAGE, SUB_HEALTH, SUB_FILTERS, SUB_SORTS, SUB_KIND, subDefaults, subVisible, subRows, subGroups, subCounts, subOptions, subChips, subDay, subShow, subMoney } from "./lib.js";
+import { escapeHtml, SUB_PAGE, SUB_HEALTH, SUB_FILTERS, SUB_MODULES, SUB_SORTS, SUB_KIND, subDefaults, subVisible, subRows, subGroups, subCounts, subOptions, subChips, subDay, subShow, subMoney } from "./lib.js";
 
 const $ = (s) => document.querySelector(s);
 const CARDS = [["industry", "By industry"], ["segment", "By segment"], ["health", "By health", SUB_HEALTH], ["risk", "By risk level", ["High", "Medium", "Low", "None", "Can't Save", "Not set"]]];
@@ -100,10 +100,12 @@ function render() {
 
 const applyLabel = () => { $("#sub-apply").textContent = `Apply · ${subGroups(subRows(data.rows, draft, query, today()), subVisible(data.rows, draft)).entries.length} results`; };
 
+const modsLabel = () => (draft.f.mods?.length ? draft.f.mods.join(", ") : "All");
+
 function drawerForm() {
   const select = ({ key, label }) => `<label class="filter-field">${label}<select data-k="${key}"><option value="">All</option>${subOptions(data.rows, key).map((o) => `<option${draft.f[key] === o ? " selected" : ""}>${escapeHtml(o)}</option>`).join("")}</select></label>`;
   const bound = (k, l) => `<input type="number" min="0" data-arr="${k}" placeholder="${l}" aria-label="ARR ${l.toLowerCase()}, thousands" value="${escapeHtml(draft[k])}">`;
-  $("#sub-fbody").innerHTML = `<label class="filter-field sb-check"><input type="checkbox" data-churned="1"${draft.churned ? " checked" : ""}> Show churned accounts</label>${SUB_FILTERS.filter((f) => !f.key.startsWith("m:")).map(select).join("")}<fieldset class="filter-field filter-group"><legend>Add-on modules (main feature flag on; not purchase or usage)</legend>${SUB_FILTERS.filter((f) => f.key.startsWith("m:")).map(select).join("")}</fieldset><div class="filter-field">ARR range ($k)<span class="sb-range">${bound("min", "Min")}${bound("max", "Max")}</span></div>
+  $("#sub-fbody").innerHTML = `<label class="filter-field sb-check"><input type="checkbox" data-churned="1"${draft.churned ? " checked" : ""}> Show churned accounts</label>${SUB_FILTERS.map(select).join("")}<div class="filter-field">Add-on modules<details class="sb-multi"><summary>${modsLabel()}</summary><div class="sb-multi-list"><p class="muted">Accounts with all selected enabled (main feature flag on; not purchase or usage)</p>${SUB_MODULES.map((m) => `<label><input type="checkbox" data-mod="${escapeHtml(m)}"${draft.f.mods?.includes(m) ? " checked" : ""}> ${escapeHtml(m)}</label>`).join("")}</div></details></div><div class="filter-field">ARR range ($k)<span class="sb-range">${bound("min", "Min")}${bound("max", "Max")}</span></div>
     <fieldset class="filter-field filter-sort"><legend>Sort</legend>${SUB_SORTS.map(([k, l]) => `<label><input type="radio" name="sub-sort" value="${k}"${draft.sort === k ? " checked" : ""}> ${l}</label>`).join("")}</fieldset>`;
   applyLabel();
 }
@@ -167,6 +169,7 @@ export function initSubscribers(deps) {
   $("#sub-fbody").addEventListener("input", (e) => {
     const t = e.target;
     if (t.dataset.churned) draft.churned = t.checked;
+    else if (t.dataset.mod) { const on = SUB_MODULES.filter((m) => m === t.dataset.mod ? t.checked : draft.f.mods?.includes(m)); if (on.length) draft.f.mods = on; else delete draft.f.mods; t.closest("details").querySelector("summary").textContent = modsLabel(); }
     else if (t.dataset.k) { if (t.value) draft.f[t.dataset.k] = t.value; else delete draft.f[t.dataset.k]; }
     else if (t.dataset.arr) draft[t.dataset.arr] = t.value;
     else if (t.name === "sub-sort") draft.sort = t.value;

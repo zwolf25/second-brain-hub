@@ -283,8 +283,7 @@ export const SUB_KIND = { standalone: "Standalone", child: "Child account", merg
 export const subHealthBand = (h) => (h == null ? SUB_HEALTH[3] : h >= 70 ? SUB_HEALTH[0] : h >= 50 ? SUB_HEALTH[1] : SUB_HEALTH[2]);
 
 // Add-on modules, named as in the vault's records (extra.upsell_modules). Feature-flag enablement, not purchase or usage.
-export const SUB_MODULES = ["Site Planning", "Supply Manager", "Projects", "Inventory Manager", "Refrigerant Tracking", "Budget Insights", "Field Technician Manager (FTM)", "EasyPay"];
-export const SUB_MODULE_VALUES = ["Enabled", "Not enabled", "Unknown"];
+export const SUB_MODULES = ["Site Planning", "Supply Manager", "Projects", "Inventory Manager", "Refrigerant Tracking", "Budget Insights", "Field Technician Manager (FTM)", "EasyPay", "Asset Validation", "NPL/MMU Validation"];
 
 // Drawer selects, in order. `get` returns the value a row is filtered and counted by.
 export const SUB_FILTERS = [
@@ -292,7 +291,6 @@ export const SUB_FILTERS = [
   ["health", "Health range", (r) => subHealthBand(r.health)], ["risk", "Risk level"], ["am", "Account manager"], ["csm", "CSM"],
   ["phase", "Release phase"], ["scm2", "SCM 2.0", (r) => (r.scm2 == null ? null : r.scm2 ? "Yes" : "No")],
   ["rstage", "Renewal stage"], ["window", "Renewal window"], ["kind", "Account kind", (r) => SUB_KIND[r.kind]],
-  ...SUB_MODULES.map((m) => [`m:${m}`, m, (r) => r.modules?.[m] ?? "Unknown"]),
 ].map(([key, label, get]) => ({ key, label, get: get ?? ((r) => r[key]) }));
 const subValue = (key, r) => SUB_FILTERS.find((f) => f.key === key).get(r) ?? SUB_NONE;
 
@@ -324,7 +322,8 @@ export function subRows(rows, state, query, today) {
   const out = subVisible(rows, state).filter((r) => {
     if (q && !squash([r.name, r.record_name, r.parent, r.family_name, r.id].filter(Boolean).join(" ")).includes(q)) return false;
     for (const [key, want] of Object.entries(state.f)) {
-      if (key === "window" ? !subInWindow(r.renewal, want, today) : subValue(key, r) !== want) return false;
+      // "mods" holds several module names; an account must have every one enabled.
+      if (key === "mods" ? !want.every((m) => r.modules?.[m] === "Enabled") : key === "window" ? !subInWindow(r.renewal, want, today) : subValue(key, r) !== want) return false;
     }
     if (state.min !== "" && !(r.arr != null && r.arr >= state.min * 1000)) return false;
     return state.max === "" || (r.arr != null && r.arr <= state.max * 1000);
@@ -385,12 +384,12 @@ export function subCounts(rows, key, order) {
 export function subOptions(rows, key) {
   if (key === "health") return SUB_HEALTH;
   if (key === "window") return SUB_WINDOWS;
-  if (key.startsWith("m:")) return SUB_MODULE_VALUES;
   return [...new Set(rows.map((r) => subValue(key, r)))].sort((a, b) => (a === SUB_NONE) - (b === SUB_NONE) || a.localeCompare(b));
 }
 
 export function subChips(state) {
   const chips = SUB_FILTERS.filter((f) => state.f[f.key]).map((f) => [f.key, `${f.label}: ${state.f[f.key]}`]);
+  if (state.f.mods?.length) chips.push(["mods", `Add-on modules: ${state.f.mods.join(", ")}`]);
   const k = (v) => (v === "" ? "any" : `$${v}k`);
   if (state.min !== "" || state.max !== "") chips.push(["arr", `ARR: ${k(state.min)} to ${k(state.max)}`]);
   if (state.churned) chips.push(["churned", "Including churned"]);
