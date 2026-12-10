@@ -65,7 +65,7 @@ pub fn scan(root: &Path, host: &str) -> Vec<Stub> {
     find(root, host)
         .into_iter()
         .map(|p| Stub {
-            rel: p.strip_prefix(root).unwrap_or(&p).to_string_lossy().into_owned(),
+            rel: p.strip_prefix(root).unwrap_or(&p).to_string_lossy().replace(std::path::MAIN_SEPARATOR, "/"),
             locked: p.parent().is_some_and(is_locked),
         })
         .collect()
