@@ -2,6 +2,12 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.24.3
+- **Why:** OneDrive on a view-only Mac leaves empty `<name>-<hostname>` copies it can't upload ("you don't have permission"). They are locked (`uchg`) with a locked folder, so `rm` fails, and OneDrive surfaces them a few at a time (Janel's Mac: 1, then 6). Unlock, delete, relock was verified by hand on `deck-style` (F-25).
+- **Stuck copies card (`stubs.rs`, `lib.rs`, `index.html`, `onedrive.js`):** `scan_stuck_copies` lists 0-byte files whose name ends in this Mac's `hostname -s` and whose original sits beside them. `clean_stuck_copies` re-scans, runs `chflags nouchg` on a locked folder, removes the files, and relocks the folder even if a delete fails. Mac only; the card is hidden on Windows (no reports there). Non-empty copies and ones without an original are never listed or touched.
+- **Checked:** 88 Rust tests and 42 JS tests pass; the scan and the unlocked-folder delete are unit-tested.
+- **Not verified:** the locked-folder path in code (the `chflags` calls match Janel's manual steps), the card in the running app, light mode, Windows.
+
 ## 0.24.2
 - **Why:** Implementation sent the feature flags for Asset Validation and NPL/MMU Validation (task fuit1). Fourteen one-per-module selects would have crowded the Filter panel.
 - **Add-on modules (`lib.js`, `subscribers.js`, `lib.test.js`):** `SUB_MODULES` adds Asset Validation and NPL/MMU Validation. The per-module selects are replaced by one "Add-on modules" dropdown of checkboxes (a `<details>` styled as a select, `.sb-multi` in `styles.css`; `state.f.mods`, an array): an account must have every selected module Enabled. The Not enabled and Unknown options are gone. One chip lists the selection. `SUB_MODULE_VALUES` and the `m:` filter keys are removed. The test is rewritten for the array.
