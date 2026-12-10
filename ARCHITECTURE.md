@@ -25,6 +25,7 @@ Status: shipping; current version in `package.json`. Keyword search, Raw/Inbox/s
 | `watcher.rs` | Debounced (400ms) filesystem watch, triggers a full reindex (vault) or recount (raw/inbox) on any change, including a rescan signal (events may have been missed) — generic over which folder it's watching |
 | `logging.rs` | Rolling daily log file, 7-day retention pruning, panic hook that logs crashes to the same file |
 | `skills.rs` | Walks the shared vault's `skills-repo` for every `SKILL.md`, parses name/description/mtime for the Skills catalog (§14) |
+| `stubs.rs` | Stuck OneDrive copies (F-25, unreleased): `scan` lists 0-byte `<name>-<hostname>.<ext>` files whose original sits beside them; `clean` re-scans, unlocks a `uchg` folder, deletes, relocks (macOS only). Buttons on the OneDrive page; never deletes non-empty copies or ones without an original |
 | `subscribers.rs` | Subscribers page data (0.22.0): slim rows from the shared vault's `subscribers/data/*.json` (with kind and family since 0.23.0), and one record as HTML (§6) |
 | `render.rs` | Markdown to HTML for the viewer (`pulldown-cmark`): wikilinks, raw HTML shown as text (`sanitize_event`), `read_for_edit`/`write_for_edit` (§13) |
 | `graph.rs` | Wikilink resolution, backlinks, the Neural Map graph, and `link_health` (dead links + orphans, 0.15.0; Map page "Link health" tab) |

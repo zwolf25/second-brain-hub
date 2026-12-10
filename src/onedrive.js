@@ -51,7 +51,34 @@ function renderOneDrivePage(status) {
   document.querySelector("#onedrive-checks").innerHTML = status.checks
     .map((c) => `<li><span class="od-dot od-dot-${c.state}"></span>${escapeHtml(c.label)}</li>`)
     .join("");
+  stubsCard.classList.toggle("hidden", status.platform !== "macos");
   document.querySelector("#onedrive-checked").textContent = `Last checked ${new Date(status.checked_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+}
+
+// Stuck copies (F-25, Mac only): scan lists the empty hostname-suffixed copies, the button removes them.
+const stubsCard = document.querySelector("#od-stubs");
+const stubsClean = document.querySelector("#od-stubs-clean");
+async function scanStubs() {
+  try {
+    const found = await invoke("scan_stuck_copies");
+    document.querySelector("#od-stubs-list").innerHTML = found.length
+      ? found.map((s) => `<li>${escapeHtml(s.rel)}</li>`).join("")
+      : "<li>None found.</li>";
+    stubsClean.textContent = `Remove ${found.length} stuck cop${found.length === 1 ? "y" : "ies"}`;
+    stubsClean.classList.toggle("hidden", !found.length);
+  } catch (e) {
+    toast(`Couldn't scan: ${e}`, { error: true });
+  }
+}
+async function cleanStubs() {
+  stubsClean.disabled = true;
+  try {
+    toast(`Removed ${await invoke("clean_stuck_copies")} stuck copies. Check the OneDrive icon in a few minutes.`);
+  } catch (e) {
+    toast(`${e}`, { error: true });
+  }
+  stubsClean.disabled = false;
+  await scanStubs();
 }
 
 export async function refreshOneDrive({ manual = false } = {}) {
@@ -110,6 +137,8 @@ export function initOneDrive(deps) {
     localStorage.setItem(ODSNOOZE, String(Date.now() + 864e5));
     onedriveBanner.classList.add("hidden");
   });
+  document.querySelector("#od-stubs-scan").addEventListener("click", scanStubs);
+  stubsClean.addEventListener("click", cleanStubs);
   document.querySelector("#onedrive-cards").addEventListener("click", async (e) => {
     const act = e.target.closest("[data-od]")?.dataset.od;
     if (act === "open") invoke("open_onedrive").catch((err) => toast(`${err}`, { error: true }));

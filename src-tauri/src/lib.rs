@@ -12,6 +12,7 @@ mod onedrive;
 mod pipeline;
 mod plugins;
 mod render;
+mod stubs;
 mod search;
 mod skills;
 mod subscribers;
@@ -848,6 +849,23 @@ async fn refresh_onedrive_status(app: AppHandle) -> Result<onedrive::Status, Str
     tauri::async_runtime::spawn_blocking(move || onedrive_check(&app)).await.map_err(|e| e.to_string())
 }
 
+fn stub_target(state: &AppState) -> Result<(PathBuf, String), String> {
+    let root = state.config.lock_recover().vault_path.clone().ok_or("No vault is set up.")?;
+    Ok((root, stubs::hostname().ok_or("Couldn't read this Mac's name.")?))
+}
+
+#[tauri::command]
+async fn scan_stuck_copies(state: State<'_, Arc<AppState>>) -> Result<Vec<stubs::Stub>, String> {
+    let (root, host) = stub_target(&state)?;
+    tauri::async_runtime::spawn_blocking(move || stubs::scan(&root, &host)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn clean_stuck_copies(state: State<'_, Arc<AppState>>) -> Result<usize, String> {
+    let (root, host) = stub_target(&state)?;
+    tauri::async_runtime::spawn_blocking(move || stubs::clean(&root, &host)).await.map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 fn open_onedrive() -> Result<(), String> {
     onedrive::open_app()
@@ -1227,6 +1245,8 @@ pub fn run() {
             get_plugin_drift,
             refresh_onedrive_status,
             open_onedrive,
+            scan_stuck_copies,
+            clean_stuck_copies,
             restart_onedrive,
             refresh_plugin_drift,
             get_skills,

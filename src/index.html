@@ -321,6 +321,12 @@
           </div>
           <div id="onedrive-cards"></div>
           <ul id="onedrive-checks" class="od-checks"></ul>
+          <div id="od-stubs" class="od-card od-blue hidden">
+            <h3>Stuck copies</h3>
+            <p>OneDrive sometimes leaves empty copies named with your Mac's name (for example <code>file-D9G9PHF4WC.md</code>) in view-only folders and reports "can't be uploaded". They are safe to remove: the Hub only lists empty copies whose original file is still there.</p>
+            <div class="od-acts"><button class="topbar-btn" id="od-stubs-scan">Scan for stuck copies</button><button class="topbar-btn hidden" id="od-stubs-clean"></button></div>
+            <ul id="od-stubs-list" class="od-checks"></ul>
+          </div>
           <p class="muted">The Hub checks every 5 minutes. Nothing leaves your computer.</p>
         </div>
       </section>
