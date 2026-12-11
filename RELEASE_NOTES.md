@@ -1,1 +1,1 @@
-The OneDrive page has a new Stuck copies card (Mac only). If OneDrive says some files can't be uploaded, scan and remove the empty leftover copies in one click.
+The Stuck copies card on the OneDrive page (Mac) is tidier, scans by itself when OneDrive reports a problem, and offers to restart OneDrive after it removes the leftover copies.

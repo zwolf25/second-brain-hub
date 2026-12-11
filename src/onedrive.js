@@ -52,33 +52,55 @@ function renderOneDrivePage(status) {
     .map((c) => `<li><span class="od-dot od-dot-${c.state}"></span>${escapeHtml(c.label)}</li>`)
     .join("");
   stubsCard.classList.toggle("hidden", status.platform !== "macos");
+  autoScanStubs(status);
   document.querySelector("#onedrive-checked").textContent = `Last checked ${new Date(status.checked_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
 }
 
 // Stuck copies (F-25, Mac only): scan lists the empty hostname-suffixed copies, the button removes them.
+// It also scans by itself (at most every 10 min) while OneDrive is not green, since the vault walk is cheap but not free.
 const stubsCard = document.querySelector("#od-stubs");
 const stubsClean = document.querySelector("#od-stubs-clean");
+const stubsResult = document.querySelector("#od-stubs-result");
+const stubsList = document.querySelector("#od-stubs-list");
+const stubsRestart = document.querySelector("#od-stubs-restart");
+const AUTO_SCAN_MS = 10 * 60 * 1000;
+let lastAutoScan = 0;
+let scanning = false;
 async function scanStubs() {
+  if (scanning) return;
+  scanning = true;
+  stubsResult.textContent = "Scanning…";
   try {
     const found = await invoke("scan_stuck_copies");
-    document.querySelector("#od-stubs-list").innerHTML = found.length
-      ? found.map((s) => `<li>${escapeHtml(s.rel)}</li>`).join("")
-      : "<li>None found.</li>";
+    stubsList.innerHTML = found.map((s) => `<li>${escapeHtml(s.rel)}</li>`).join("");
+    stubsList.classList.toggle("hidden", !found.length);
+    stubsResult.textContent = found.length ? `${found.length} found` : "None found.";
     stubsClean.textContent = `Remove ${found.length} stuck cop${found.length === 1 ? "y" : "ies"}`;
     stubsClean.classList.toggle("hidden", !found.length);
   } catch (e) {
+    stubsResult.textContent = "";
     toast(`Couldn't scan: ${e}`, { error: true });
+  } finally {
+    scanning = false;
   }
+}
+function autoScanStubs(status) {
+  if (status.platform !== "macos" || status.worst === "ok" || Date.now() - lastAutoScan < AUTO_SCAN_MS) return;
+  lastAutoScan = Date.now();
+  scanStubs();
 }
 async function cleanStubs() {
   stubsClean.disabled = true;
   try {
-    toast(`Removed ${await invoke("clean_stuck_copies")} stuck copies. Check the OneDrive icon in a few minutes.`);
+    const n = await invoke("clean_stuck_copies");
+    toast(`Removed ${n} stuck ${n === 1 ? "copy" : "copies"}.`);
+    stubsRestart.classList.toggle("hidden", n === 0); // asks first; never restarts OneDrive on its own
   } catch (e) {
     toast(`${e}`, { error: true });
   }
   stubsClean.disabled = false;
   await scanStubs();
+  refreshOneDrive();
 }
 
 export async function refreshOneDrive({ manual = false } = {}) {
@@ -139,6 +161,11 @@ export function initOneDrive(deps) {
   });
   document.querySelector("#od-stubs-scan").addEventListener("click", scanStubs);
   stubsClean.addEventListener("click", cleanStubs);
+  stubsRestart.addEventListener("click", async (e) => {
+    if (!e.target.closest("[data-od-stubs=restart]")) return;
+    stubsRestart.classList.add("hidden");
+    await restartOneDrive();
+  });
   document.querySelector("#onedrive-cards").addEventListener("click", async (e) => {
     const act = e.target.closest("[data-od]")?.dataset.od;
     if (act === "open") invoke("open_onedrive").catch((err) => toast(`${err}`, { error: true }));

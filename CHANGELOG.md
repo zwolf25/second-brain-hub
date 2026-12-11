@@ -2,6 +2,14 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.24.4
+- **Why:** Zac found the Stuck copies card rough (result below the button, scan by hand each time). Janel then found that deleting the stubs did not clear OneDrive's red X until she restarted OneDrive. Separately, F-24: the owner could not tell who is behind on updates.
+- **Card (`index.html`, `styles.css`, `onedrive.js`):** the result ("Scanning…", "None found.", "N found") sits on the button row; the file list shows only when something is found, in its own scrolling list. The scan runs by itself when the Mac's OneDrive status is not green, at most every 10 minutes (`autoScanStubs`, from `renderOneDrive`); removal still needs the button.
+- **After cleanup:** the status refreshes, and a "Restart OneDrive" button appears with a one-line reason. It reuses `restartOneDrive`; nothing restarts without a click.
+- **F-24 (`audit.rs`):** the `transcript-audit/heartbeat/<slug>.json` heartbeat carries `hub_version`. It rewrites only when a field changes (the version changes once per update), so no extra synced writes. The `usage-tracking/` heartbeat is not written by the Hub, so it is not covered here.
+- **Checked:** 88 Rust tests (the heartbeat test asserts `hub_version`) and 42 JS tests pass.
+- **Not verified:** the card in the running app (layout, auto-scan timing, restart prompt, light mode); Windows.
+
 ## 0.24.3
 - **Why:** OneDrive on a view-only Mac leaves empty `<name>-<hostname>` copies it can't upload ("you don't have permission"). They are locked (`uchg`) with a locked folder, so `rm` fails, and OneDrive surfaces them a few at a time (Janel's Mac: 1, then 6). Unlock, delete, relock was verified by hand on `deck-style` (F-25).
 - **Stuck copies card (`stubs.rs`, `lib.rs`, `index.html`, `onedrive.js`):** `scan_stuck_copies` lists 0-byte files whose name ends in this Mac's `hostname -s` and whose original sits beside them. `clean_stuck_copies` re-scans, runs `chflags nouchg` on a locked folder, removes the files, and relocks the folder even if a delete fails. Mac only; the card is hidden on Windows (no reports there). Non-empty copies and ones without an original are never listed or touched.

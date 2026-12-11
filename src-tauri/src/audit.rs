@@ -174,7 +174,7 @@ impl Audit {
         let oldest = pending.first().and_then(|l| serde_json::from_str::<serde_json::Value>(l).ok()).and_then(|v| v.get("ts").cloned());
         let mut hb = serde_json::json!({
             "user": self.slug, "last_scan": prev.get("last_scan"), "last_log_write": last_write,
-            "pending_flush": pending.len(), "oldest_pending_ts": oldest,
+            "pending_flush": pending.len(), "oldest_pending_ts": oldest, "hub_version": self.hub_version,
         });
         // ISO timestamps order as text. A future `last_scan` (clock skew) counts as stale.
         let cutoff = iso_at(now_secs().saturating_sub(HEARTBEAT_REFRESH_SECS));
@@ -326,6 +326,7 @@ mod tests {
         let hb: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(sb.join("transcript-audit/heartbeat/zac-wolf.json")).unwrap()).unwrap();
         assert!(hb["last_log_write"].is_string(), "last write survives an idle scan");
         assert_eq!(hb["pending_flush"], 0);
+        assert_eq!(hb["hub_version"], "0.7.0", "owner can see who is behind on updates");
     }
 
     #[test]

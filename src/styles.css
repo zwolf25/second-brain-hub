@@ -1475,6 +1475,9 @@ label.transcripts-toggle {
 .od-card ol { margin: 0.2em 0 0.6em 1.2em; padding: 0; font-size: 0.85em; color: var(--text-strong); }
 .od-what { font-size: 0.82em; font-weight: 600; margin-top: 0.55em; }
 .od-acts { display: flex; gap: 0.5em; flex-wrap: wrap; }
+.od-acts-center { align-items: center; }
+.od-stub-list { list-style: none; margin: 0.9em 0 0; padding: 0.5em 0.8em; max-height: 12em; overflow: auto; font-size: 0.82em; border-top: 1px solid var(--line); word-break: break-all; }
+.od-stub-list li { padding: 0.15em 0; }
 .od-pill { font-size: 0.68em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 1px 7px; border-radius: 999px; }
 .od-pill-red { background: var(--red-bg); color: var(--red-fg); }
 .od-pill-yellow { background: var(--alert-bg); color: var(--alert-fg); }
