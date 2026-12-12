@@ -3825,7 +3825,7 @@ name = "second-brain-search"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "core-foundation 0.9.4",
+ "core-foundation 0.10.1",
  "notify",
  "notify-debouncer-mini",
  "pulldown-cmark",
