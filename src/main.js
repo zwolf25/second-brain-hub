@@ -2077,7 +2077,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   document.querySelector("#pipeline-badge").addEventListener("click", showPipelineView);
   initSubscribers({ invoke, showView, toggleMenu, notifyError, openSettings: showSettingsView, openRecord: (id) => openInViewer(null, "subscribers", { subscriberId: id }) });
   document.querySelector("#subscribers-btn").addEventListener("click", showSubscribersView);
-  initTodos({ invoke, showView, toggleMenu, toast, notifyError, openClaude: launchClaudeCommand });
+  initTodos({ invoke, showView, toggleMenu, toast, notifyError, confirm: confirmDialog, openClaude: launchClaudeCommand });
   document.querySelector("#todos-btn").addEventListener("click", showTodosView);
   const preloadPipeline = () => invoke("get_pipeline").then((d) => { plData = d; renderPipelineBadge(); }).catch(() => {});
   preloadPipeline();

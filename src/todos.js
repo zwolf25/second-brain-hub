@@ -56,7 +56,8 @@ async function setupAction(a) {
   if (a === "dismiss") { bannerOff = true; return renderSetup(); }
   if (a === "check") return check();
   if (a === "copy") { await navigator.clipboard.writeText(conn.command).catch(() => {}); return api.toast("Command copied"); }
-  if (!confirm(`This copies the Todos server to the Hub's data folder and runs:\n\n${conn.command}\n\nContinue?`)) return;
+  // Native dialog: window.confirm() in this webview returns a Promise (always truthy), so it never actually asks.
+  if (!(await api.confirm(`This copies the Todos server to the Hub's data folder and runs:\n\n${conn.command}\n\nContinue?`, { title: "Set up Claude for Todos", okLabel: "Set up", cancelLabel: "Cancel" }))) return;
   try { await api.invoke("todos_setup_run"); api.toast("Connected. Restart Claude Code to load it."); }
   catch (e) { api.notifyError(`Setup failed:\n${e}`); }
   check();
@@ -192,7 +193,7 @@ export function initTodos(deps) {
   $("#td-e-clear").addEventListener("click", () => { $("#td-e-rem").value = ""; $("#td-e-msg").value = ""; });
   $("#td-e-del").addEventListener("click", async () => {
     const t = get(editing);
-    if (!confirm(`Delete ${t.id}: ${t.title}? This also removes its notes and cannot be undone.`)) return;
+    if (!(await api.confirm(`Delete ${t.id}: ${t.title}? This also removes its notes and cannot be undone.`, { title: "Delete todo", okLabel: "Delete", cancelLabel: "Keep" }))) return;
     await call("todos_delete", { id: t.id }); $("#td-edit").close(); api.toast(`Deleted ${t.id}`); load();
   });
   document.querySelectorAll("#todos-view dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
