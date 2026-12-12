@@ -35,6 +35,7 @@
         <a id="pipeline-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h6"/></svg>Market Intel<span class="nav-tag hidden"></span><kbd>⌘6</kbd></a>
         <a id="onedrive-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>OneDrive<span class="nav-tag hidden"></span><kbd>⌘7</kbd></a>
         <hr />
+        <a id="todos-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Todos<kbd>⌘8</kbd></a>
         <a id="settings-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>Settings<kbd>⌘,</kbd></a>
       </nav>
       <!-- Settings: shown until a valid vault folder is configured, and
@@ -277,6 +278,41 @@
             </div>
           </aside>
         </div>
+      </section>
+
+      <!-- Todos: a personal list in a local aiwork-schema SQLite file. Nothing is shared or synced. -->
+      <section id="todos-view" class="skills-view hidden">
+        <div id="td-list-page" class="td-page">
+          <div id="td-banner"></div>
+          <div class="td-head"><input id="td-q" type="search" placeholder="Search all lists (F)" aria-label="Search todos" autocomplete="off" spellcheck="false" />
+            <button id="td-how-btn" type="button" class="topbar-btn">How to use</button><button id="td-add-btn" type="button" class="topbar-btn">+ Add</button></div>
+          <div id="todos-tabs" class="td-tabs"></div>
+          <div id="todos-list"></div>
+          <p class="td-hint"><kbd>F</kbd> search · <kbd>N</kbd> new · <kbd>E</kbd> edit · <kbd>↑</kbd><kbd>↓</kbd> select · <kbd>⇧↑</kbd><kbd>⇧↓</kbd> nudge · <kbd>T</kbd> to top · <kbd>Z</kbd> undo · click a row to open it in Claude</p>
+        </div>
+        <div id="td-setup-page" class="td-page hidden">
+          <button type="button" class="topbar-btn" data-setup="back">‹ Todos</button>
+          <div id="td-setup"></div>
+        </div>
+        <dialog id="td-add"><h3>Add todo</h3>
+          <label>Title<input id="td-a-title" type="text" placeholder="What needs doing? Or ask Claude: park this in /todos" /></label>
+          <label>Note<textarea id="td-a-note" rows="3"></textarea></label>
+          <label>Start in<select id="td-a-status"><option value="open">New</option><option value="in_progress">In progress</option></select></label>
+          <div class="td-lbl">Reminder</div><div id="td-a-chips" class="td-chips"></div>
+          <label>Reminder message (optional)<input id="td-a-msg" type="text" /></label>
+          <div class="td-foot"><span class="td-hint">⌘↵ to add</span><span class="td-sp"></span><button type="button" class="topbar-btn" data-close>Cancel</button><button id="td-a-ok" type="button" class="topbar-btn">Add</button></div></dialog>
+        <dialog id="td-edit"><h3>Edit <span id="td-e-id" class="td-id"></span></h3>
+          <label>Status<select id="td-e-status"><option value="open">New</option><option value="in_progress">In progress</option><option value="blocked">On-Hold</option><option value="done">Done</option></select></label>
+          <label>Title<input id="td-e-title" type="text" /></label>
+          <label>Note <span id="td-e-notes" class="td-id"></span><textarea id="td-e-note" rows="3"></textarea></label>
+          <label>Reminder<input id="td-e-rem" type="datetime-local" /></label>
+          <label>Reminder message<input id="td-e-msg" type="text" /></label>
+          <div class="td-foot"><button id="td-e-del" type="button" class="topbar-btn td-danger">Delete</button><button id="td-e-clear" type="button" class="topbar-btn">Clear reminder</button><span class="td-sp"></span><button type="button" class="topbar-btn" data-close>Cancel</button><button id="td-e-ok" type="button" class="topbar-btn">Save</button></div></dialog>
+        <dialog id="td-how"><h3>A todo is a parking spot, not a checklist</h3>
+          <ol><li><b>Park unfinished work.</b> Ask Claude “park this in /todos”. It saves the next action and only the relevant context. Resume later with <code>/todos &lt;id&gt;</code>.</li>
+          <li><b>Set a reminder.</b> Click the bell on a row. You get a notification when it is due.</li>
+          <li><b>Plan now, execute later.</b> Plan in plan mode, save the plan on a todo, run it when you have time.</li></ol>
+          <div class="td-foot"><span class="td-sp"></span><button type="button" class="topbar-btn" data-close>Got it</button></div></dialog>
       </section>
 
       <!-- Subscribers: portfolio overview and account list from the shared vault's subscribers/data. Read-only. -->

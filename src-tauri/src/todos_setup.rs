@@ -1,0 +1,165 @@
+//! Todos "connect Claude" check and setup. The list works without any of this; only Claude-powered actions
+//! (open a row as `/todos <id>`) need the aiwork MCP server registered in Claude Code and the shared `todos` skill.
+//! The Hub cannot see whether a running Claude session loaded the server, so the UI says to restart Claude Code.
+use serde::Serialize;
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+const FILES: [&str; 4] = ["store.py", "remind_time.py", "mcp_server.py", "cli.py"];
+const EXPECTED_TOOLS: usize = 14;
+
+#[derive(Serialize, Default)]
+pub struct Check {
+    pub python: bool,
+    pub connector: bool,
+    /// None = not run yet (server files not installed); Some("") = ok; Some(msg) = failure detail.
+    pub handshake: Option<String>,
+    pub skill: bool,
+    /// An `aiwork` connector that is not the Hub's own copy (for example the owner's install). Setup never replaces it.
+    pub conflict: Option<String>,
+    pub command: String,
+    pub ok: bool,
+}
+
+fn python() -> &'static str { if cfg!(windows) { "python" } else { "python3" } }
+
+fn home() -> Option<PathBuf> { std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from) }
+
+pub fn server_dir(app_data: &Path) -> PathBuf { app_data.join("aiwork") }
+
+/// Arguments for `claude mcp add`. The server is named `aiwork` everywhere so Zac's existing entry is never duplicated.
+pub fn add_args(db: &Path, server: &Path) -> Vec<String> {
+    ["mcp", "add", "--scope", "user", "aiwork", "-e"].iter().map(|s| s.to_string())
+        .chain([format!("AIWORK_DB={}", db.display()), "--".into(), python().into(), server.display().to_string()]).collect()
+}
+
+pub fn command_text(args: &[String]) -> String {
+    let q = |a: &String| if a.contains(' ') { format!("\"{a}\"") } else { a.clone() };
+    format!("claude {}", args.iter().map(q).collect::<Vec<_>>().join(" "))
+}
+
+/// True when the user-scope config in `~/.claude.json` has an `aiwork` server pointed at `db`.
+pub fn connector_matches(claude_json: &str, db: &Path) -> bool {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(claude_json) else { return false };
+    v["mcpServers"]["aiwork"]["env"]["AIWORK_DB"].as_str().is_some_and(|p| Path::new(p) == db)
+}
+
+/// Describes an existing user-scope `aiwork` entry unless its script lives in `server_dir` (the Hub's own copy, safe to re-point).
+pub fn foreign_entry(claude_json: &str, server_dir: &Path) -> Option<String> {
+    let v = serde_json::from_str::<serde_json::Value>(claude_json).ok()?;
+    let e = &v["mcpServers"]["aiwork"];
+    if e.is_null() { return None }
+    let script = e["args"].as_array().and_then(|a| a.first()).and_then(|s| s.as_str()).unwrap_or("");
+    if Path::new(script).starts_with(server_dir) { return None }
+    let db = e["env"]["AIWORK_DB"].as_str().map_or("the default database".to_string(), |d| d.to_string());
+    Some(format!("{} {} using {db}", e["command"].as_str().unwrap_or("?"), script))
+}
+
+fn claude_json() -> Option<String> { std::fs::read_to_string(home()?.join(".claude.json")).ok() }
+
+fn skill_present() -> bool {
+    let Some(h) = home() else { return false };
+    h.join(".claude/skills/todos/SKILL.md").exists()
+        || std::fs::read_to_string(h.join(".claude/plugins/installed_plugins.json")).is_ok_and(|s| s.contains("second-brain-skills"))
+}
+
+/// Starts the server and asks for its tool list over stdio (MCP initialize, then tools/list).
+fn handshake(server: &Path, db: &Path) -> Result<usize, String> {
+    let mut child = Command::new(python()).arg(server).current_dir(server.parent().unwrap_or(Path::new(".")))
+        .env("AIWORK_DB", db).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
+        .spawn().map_err(|e| format!("could not start {}: {e}", python()))?;
+    let mut stdin = child.stdin.take().unwrap();
+    let out = child.stdout.take().unwrap();
+    let mut err = child.stderr.take().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(out).lines().map_while(Result::ok) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) { if v["id"] == 2 { let _ = tx.send(v); break } }
+        }
+    });
+    let msgs = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"second-brain-hub","version":"1"}}}"#,
+        r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
+    ];
+    for m in msgs { let _ = writeln!(stdin, "{m}"); }
+    let got = rx.recv_timeout(Duration::from_secs(15));
+    let _ = child.kill();
+    let _ = child.wait();
+    match got {
+        Ok(v) => Ok(v["result"]["tools"].as_array().map_or(0, |t| t.len())),
+        Err(_) => {
+            let mut buf = String::new();
+            let _ = std::io::Read::read_to_string(&mut err, &mut buf);
+            let last = buf.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no response within 15 seconds");
+            Err(if last.contains("No module named 'mcp'") || last.contains("No module named \"mcp\"") { format!("the Python package `mcp` is missing: run `{} -m pip install mcp`", python()) } else { last.to_string() })
+        }
+    }
+}
+
+pub fn check(app_data: &Path, db: &Path) -> Check {
+    let server = server_dir(app_data).join("mcp_server.py");
+    let python_ok = Command::new(python()).arg("--version").output().is_ok_and(|o| o.status.success());
+    let cj = claude_json();
+    let connector = cj.as_deref().is_some_and(|s| connector_matches(s, db));
+    let conflict = if connector { None } else { cj.as_deref().and_then(|s| foreign_entry(s, &server_dir(app_data))) };
+    let handshake = if python_ok && server.exists() {
+        Some(match handshake(&server, db) {
+            Ok(n) if n >= EXPECTED_TOOLS => String::new(),
+            Ok(n) => format!("expected {EXPECTED_TOOLS} tools, got {n}"),
+            Err(e) => e,
+        })
+    } else { None };
+    let skill = skill_present();
+    let ok = python_ok && connector && handshake.as_deref() == Some("") && skill;
+    Check { python: python_ok, connector, handshake, skill, conflict, command: command_text(&add_args(db, &server)), ok }
+}
+
+/// Copies the bundled server files to a stable path, then registers them with Claude Code (replacing any `aiwork` entry).
+pub fn install(app_data: &Path, bundled: &Path, db: &Path) -> Result<String, String> {
+    let dir = server_dir(app_data);
+    if let Some(c) = claude_json().and_then(|s| foreign_entry(&s, &dir)) {
+        return Err(format!("An `aiwork` connector already exists ({c}). Setup will not replace it. To use the Hub's copy instead, run `claude mcp remove --scope user aiwork` yourself, then set up again."));
+    }
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    for f in FILES { std::fs::copy(bundled.join(f), dir.join(f)).map_err(|e| format!("copy {f}: {e}"))?; }
+    let _ = Command::new("claude").args(["mcp", "remove", "--scope", "user", "aiwork"]).output();
+    let args = add_args(db, &dir.join("mcp_server.py"));
+    let out = Command::new("claude").args(&args).output()
+        .map_err(|_| format!("The `claude` command was not found. Run this yourself in a terminal:\n{}", command_text(&args)))?;
+    if out.status.success() { Ok(command_text(&args)) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connector_must_point_at_the_hub_db() {
+        let j = r#"{"mcpServers":{"aiwork":{"command":"python3","env":{"AIWORK_DB":"/a/tasks.db"}}}}"#;
+        assert!(connector_matches(j, Path::new("/a/tasks.db")));
+        assert!(!connector_matches(j, Path::new("/b/tasks.db")));
+        assert!(!connector_matches("{}", Path::new("/a/tasks.db")));
+        assert!(!connector_matches("not json", Path::new("/a/tasks.db")));
+    }
+
+    #[test]
+    fn another_aiwork_entry_is_never_replaced() {
+        let d = Path::new("/app/aiwork");
+        let owner = r#"{"mcpServers":{"aiwork":{"command":"/v/python","args":["/home/.claude/tools/aiwork/mcp_server.py"]}}}"#;
+        assert!(foreign_entry(owner, d).unwrap().contains("the default database"));
+        let ours = r#"{"mcpServers":{"aiwork":{"command":"python3","args":["/app/aiwork/mcp_server.py"],"env":{"AIWORK_DB":"/x.db"}}}}"#;
+        assert!(foreign_entry(ours, d).is_none());
+        assert!(foreign_entry("{}", d).is_none());
+    }
+
+    #[test]
+    fn add_command_is_one_aiwork_entry() {
+        let a = add_args(Path::new("/d/tasks.db"), Path::new("/d/aiwork/mcp_server.py"));
+        assert_eq!(&a[..5], ["mcp", "add", "--scope", "user", "aiwork"]);
+        assert!(a.contains(&"AIWORK_DB=/d/tasks.db".to_string()));
+        assert!(command_text(&a).starts_with("claude mcp add --scope user aiwork -e AIWORK_DB=/d/tasks.db -- "));
+    }
+}
