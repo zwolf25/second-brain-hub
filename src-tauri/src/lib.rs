@@ -16,6 +16,8 @@ mod stubs;
 mod search;
 mod skills;
 mod subscribers;
+mod todos;
+mod todos_setup;
 mod transcripts;
 mod watcher;
 
@@ -319,7 +321,7 @@ fn sync_usage(app: &AppHandle) {
 /// Frontend usage counter. Counts only; the field is whitelisted so the UI cannot write arbitrary keys.
 #[tauri::command]
 fn audit_count(app: AppHandle, field: String) {
-    if matches!(field.as_str(), "hub_searches" | "hub_wikis_opened" | "hub_intel_opened" | "hub_subscribers_opened") {
+    if matches!(field.as_str(), "hub_searches" | "hub_wikis_opened" | "hub_intel_opened" | "hub_subscribers_opened" | "hub_todos_added" | "hub_todos_done") {
         audit::bump(&app.state::<Arc<AppState>>().transcripts_dir, &field, 1);
     }
 }
@@ -978,6 +980,85 @@ fn subscriber_record(state: State<Arc<AppState>>, id: String) -> Result<render::
     subscribers::record(&root.join("subscribers"), &id).map_err(|e| e.to_string())
 }
 
+/// Todos run on short blocking SQLite calls. The file is `todos::resolve_db` (aiwork's on Zac's machine, else app data).
+fn todos_conn(app: &tauri::AppHandle) -> Result<rusqlite::Connection, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    todos::open(&todos::resolve_db(&dir)).map_err(|e| format!("{e:#}"))
+}
+
+#[tauri::command]
+async fn todos_setup_check(app: tauri::AppHandle) -> Result<todos_setup::Check, String> {
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let db = todos::resolve_db(&dir);
+    tauri::async_runtime::spawn_blocking(move || todos_setup::check(&dir, &db)).await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn todos_setup_run(app: tauri::AppHandle) -> Result<String, String> {
+    use tauri::path::BaseDirectory;
+    let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
+    let db = todos::resolve_db(&dir);
+    let mut bundled = app.path().resolve("aiwork", BaseDirectory::Resource).map_err(|e| e.to_string())?;
+    if !bundled.join("mcp_server.py").exists() { bundled = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("aiwork"); } // dev runs
+    tauri::async_runtime::spawn_blocking(move || todos_setup::install(&dir, &bundled, &db)).await.map_err(|e| e.to_string())?
+}
+
+/// Fires due reminders as OS notifications. Skipped on the shared aiwork file, where Telegram delivers them,
+/// and when no todos file exists yet, so users who never open Todos don't get a database created.
+fn spawn_todo_reminders(app: tauri::AppHandle) {
+    use tauri_plugin_notification::NotificationExt;
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(30));
+        let Ok(dir) = app.path().app_data_dir() else { continue };
+        let path = todos::resolve_db(&dir);
+        if todos::is_shared_db(&path) || !path.exists() { continue }
+        let Ok(conn) = todos::open(&path) else { continue };
+        let Ok(due) = todos::due(&conn) else { continue };
+        for t in due {
+            let body = t.remind_msg.clone().filter(|m| !m.is_empty()).unwrap_or_else(|| t.title.clone());
+            // Mark first: a missed notification is better than one repeating every 30 seconds.
+            if todos::mark_sent(&conn, &t.id).is_ok() {
+                let _ = app.notification().builder().title(format!("Todo {}: {}", t.id, t.title)).body(body).show();
+                let _ = app.emit("todos-updated", ());
+            }
+        }
+    });
+}
+
+#[derive(Serialize)]
+struct TodosInfo { path: String, shared: bool }
+
+#[tauri::command]
+fn todos_info(app: tauri::AppHandle) -> Result<TodosInfo, String> {
+    let p = todos::resolve_db(&app.path().app_data_dir().map_err(|e| e.to_string())?);
+    Ok(TodosInfo { shared: todos::is_shared_db(&p), path: p.display().to_string() })
+}
+
+#[tauri::command]
+fn todos_list(app: tauri::AppHandle) -> Result<Vec<todos::Task>, String> {
+    todos::list(&todos_conn(&app)?).map_err(|e| format!("{e:#}"))
+}
+
+#[tauri::command]
+fn todos_create(app: tauri::AppHandle, title: String, note: Option<String>, status: Option<String>, remind_at: Option<String>, remind_msg: Option<String>) -> Result<todos::Task, String> {
+    todos::create(&mut todos_conn(&app)?, &title, note.as_deref(), status.as_deref().unwrap_or("open"), remind_at.as_deref(), remind_msg.as_deref()).map_err(|e| format!("{e:#}"))
+}
+
+#[tauri::command]
+fn todos_update(app: tauri::AppHandle, id: String, patch: todos::Patch) -> Result<todos::Task, String> {
+    todos::update(&mut todos_conn(&app)?, &id, &patch).map_err(|e| format!("{e:#}"))
+}
+
+#[tauri::command]
+fn todos_reorder(app: tauri::AppHandle, id: String, status: String, ids: Vec<String>) -> Result<(), String> {
+    todos::reorder(&mut todos_conn(&app)?, &id, &status, &ids).map_err(|e| format!("{e:#}"))
+}
+
+#[tauri::command]
+fn todos_delete(app: tauri::AppHandle, id: String) -> Result<bool, String> {
+    todos::delete(&mut todos_conn(&app)?, &id).map_err(|e| format!("{e:#}"))
+}
+
 /// Manual header Refresh on Market Intel only. False: not the owner's machine, so nothing ran.
 #[tauri::command]
 async fn recheck_pipeline(state: State<'_, Arc<AppState>>) -> Result<bool, String> {
@@ -1107,6 +1188,7 @@ pub fn run() {
         })
         .setup(|app| {
             let handle = app.handle();
+            spawn_todo_reminders(handle.clone());
             {
                 use tauri_plugin_autostart::ManagerExt;
                 // The window starts hidden (tauri.conf.json); only a login launch (`--hidden`) keeps it that way.
@@ -1197,6 +1279,14 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_config,
+            todos_info,
+            todos_list,
+            todos_create,
+            todos_update,
+            todos_reorder,
+            todos_delete,
+            todos_setup_check,
+            todos_setup_run,
             autodetect_vault,
             set_vault_path,
             reindex_now,

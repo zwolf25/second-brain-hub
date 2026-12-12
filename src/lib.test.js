@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
+import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -351,4 +351,40 @@ test("subRows filters by add-on module enablement", () => {
   assert.equal(ids({ mods: ["Projects", "EasyPay"] }), "1");
   assert.equal(ids({ mods: ["Asset Validation"] }), "");
   assert.deepEqual(subChips({ ...subDefaults(), f: { mods: ["Projects", "EasyPay"] } }).map((c) => c[1]), ["Add-on modules: Projects, EasyPay"]);
+});
+
+test("todos: tabs count, bell only for gone-off reminders, search spans every list", () => {
+  const now = Date.parse("2026-12-11T12:00:00Z");
+  const t = [
+    { id: "a1", title: "Call vendor", status: "open", remind_at: "2026-12-11T11:00:00Z" },
+    { id: "b1", title: "Plan deck", status: "open", remind_at: null },
+    { id: "c1", title: "Later", status: "blocked", remind_at: "2026-12-12T09:00:00Z" },
+    { id: "d1", title: "Finished vendor", status: "done", remind_at: "2020-01-01T00:00:00Z", note: "ok" },
+  ];
+  assert.equal(todoFired(t[0], now), true);
+  assert.equal(todoFired(t[2], now), false);
+  assert.equal(todoFired(t[3], now), false); // done never fires
+  assert.deepEqual(todoTabs(t, now).map((x) => [x.key, x.count, x.bell]), [["open", 2, true], ["in_progress", 0, false], ["blocked", 1, false], ["done", 1, false]]);
+  assert.deepEqual(todoVisible([t[1], t[0]], "open", "", now).map((x) => x.id), ["a1", "b1"]); // fired first
+  assert.deepEqual(todoVisible(t, "open", "VENDOR", now).map((x) => x.id), ["a1", "d1"]);
+});
+
+test("todos: presets in local time, afternoon dropped once past, Monday is the next one", () => {
+  const morning = new Date(2026, 11, 11, 8, 0); // Friday
+  const p = Object.fromEntries(todoPresets(morning).map((x) => [x.key, new Date(x.iso)]));
+  assert.equal(p.pm.getHours(), 15);
+  assert.equal(p.tom.getDate(), 12);
+  assert.equal(p.mon.getDay(), 1);
+  assert.equal(p.mon.getDate(), 14);
+  assert.ok(!todoPresets(new Date(2026, 11, 11, 16, 0)).some((x) => x.key === "pm"));
+  const mon = todoPresets(new Date(2026, 11, 14, 8, 0)).find((x) => x.key === "mon");
+  assert.equal(new Date(mon.iso).getDate(), 21); // on a Monday, "next" means a week out
+});
+
+test("todos: row click prompt and undo patch", () => {
+  const t = { id: "tpma1", title: "Publish aiwork", status: "open", note: "prereq" };
+  assert.equal(todoPrompt(t, true), "/todos tpma1");
+  assert.equal(todoPrompt(t, false), "Help me with this todo: Publish aiwork. Notes: prereq. Status: open.");
+  assert.deepEqual(todoUndoPatch({ status: "in_progress", remind_at: "2026-12-12T09:00:00Z", remind_msg: null }), { status: "in_progress", remind_at: "2026-12-12T09:00:00Z", remind_msg: "" });
+  assert.deepEqual(todoUndoPatch({ status: "open", remind_at: null }), { status: "open" });
 });

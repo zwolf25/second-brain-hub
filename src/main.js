@@ -1,4 +1,5 @@
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
+import { initTodos, showTodosView, refreshTodos } from "./todos.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
 import { STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName } from "./lib.js";
 
@@ -19,6 +20,7 @@ const transcriptsView = document.querySelector("#transcripts-view");
 const onedriveView = document.querySelector("#onedrive-view");
 const pipelineView = document.querySelector("#pipeline-view");
 const subscribersView = document.querySelector("#subscribers-view");
+const todosView = document.querySelector("#todos-view");
 const onboardingError = document.querySelector("#onboarding-error");
 const searchInput = document.querySelector("#search-input");
 const statusEl = document.querySelector("#status");
@@ -216,8 +218,8 @@ openOsDefaultSettingsBtn.addEventListener("click", () => {
 
 // Every top-level section toggles through this one helper instead of each
 // show*View() hand-repeating a `classList` line per sibling section.
-const VIEWS = { onboarding, search: searchView, viewer: viewerView, map: mapView, skills: skillsView, transcripts: transcriptsView, onedrive: onedriveView, pipeline: pipelineView, subscribers: subscribersView };
-const VIEW_TITLES = { onboarding: "Settings", search: "Search", map: "Neural Map", skills: "Skills", transcripts: "Transcripts", onedrive: "OneDrive Heartbeat", pipeline: "Market Intelligence Pipeline", subscribers: "Subscribers" };
+const VIEWS = { onboarding, search: searchView, viewer: viewerView, map: mapView, skills: skillsView, transcripts: transcriptsView, onedrive: onedriveView, pipeline: pipelineView, subscribers: subscribersView, todos: todosView };
+const VIEW_TITLES = { onboarding: "Settings", search: "Search", map: "Neural Map", skills: "Skills", transcripts: "Transcripts", onedrive: "OneDrive Heartbeat", pipeline: "Market Intelligence Pipeline", subscribers: "Subscribers", todos: "Todos" };
 let currentView = "search";
 let hasVault = false;
 function showView(name) {
@@ -1944,7 +1946,7 @@ document.querySelector("#search-btn").addEventListener("click", showSearchView);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") toggleMenu(false);
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !hasVault) return;
-  const views = { search: showSearchView, transcripts: showTranscriptsView, skills: showSkillsView, map: showMapView, onedrive: showOneDriveView, pipeline: showPipelineView, subscribers: showSubscribersView, settings: showSettingsView };
+  const views = { search: showSearchView, transcripts: showTranscriptsView, skills: showSkillsView, map: showMapView, onedrive: showOneDriveView, pipeline: showPipelineView, subscribers: showSubscribersView, todos: showTodosView, settings: showSettingsView };
   const go = views[NAV_KEYS[e.key]];
   if (!go) return;
   e.preventDefault();
@@ -2075,10 +2077,13 @@ window.addEventListener("DOMContentLoaded", async () => {
   document.querySelector("#pipeline-badge").addEventListener("click", showPipelineView);
   initSubscribers({ invoke, showView, toggleMenu, notifyError, openSettings: showSettingsView, openRecord: (id) => openInViewer(null, "subscribers", { subscriberId: id }) });
   document.querySelector("#subscribers-btn").addEventListener("click", showSubscribersView);
+  initTodos({ invoke, showView, toggleMenu, toast, notifyError, openClaude: launchClaudeCommand });
+  document.querySelector("#todos-btn").addEventListener("click", showTodosView);
   const preloadPipeline = () => invoke("get_pipeline").then((d) => { plData = d; renderPipelineBadge(); }).catch(() => {});
   preloadPipeline();
   setInterval(preloadPipeline, 60 * 60 * 1000);
 
+  listen("todos-updated", refreshTodos);
   listen("index-status", (event) => {
     renderStatus(event.payload);
     if (event.payload.state !== "indexing") loadFamilies().then(() => !searchInput.value.trim() && runSearch());

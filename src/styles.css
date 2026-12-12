@@ -1691,3 +1691,49 @@ label.transcripts-toggle {
   gap: 0.5em;
   margin-top: 0.4em;
 }
+
+/* Todos */
+.td-page { max-width: 760px; margin: 0 auto; padding: 16px; }
+.td-head { display: flex; gap: 8px; margin-bottom: 12px; }
+.td-head input { flex: 1; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
+.td-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.td-tab { background: none; border: 0; padding: 8px 10px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
+.td-tab.on { color: var(--text-strong); border-bottom-color: var(--line-accent); font-weight: 600; }
+.td-n { margin-left: 6px; font-size: 0.8em; color: var(--faint); }
+.td-row { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--line-soft); border-radius: 6px; }
+.td-row.sel { background: var(--hover); }
+.td-row.fired { background: #fdecec; }
+.td-main { flex: 1; min-width: 0; cursor: pointer; }
+.td-title { overflow: hidden; text-overflow: ellipsis; }
+.td-id { color: var(--faint); font-size: 0.8em; margin-left: 4px; }
+.td-rem { font-size: 0.8em; color: var(--muted); }
+.td-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); flex: none; }
+.td-dot.s-in_progress { background: #3b82f6; }
+.td-dot.s-blocked { background: #f59e0b; }
+.td-dot.s-done { background: #22c55e; }
+.td-icon { background: none; border: 0; cursor: pointer; color: var(--muted); padding: 4px 6px; border-radius: 4px; }
+.td-icon:hover { background: var(--fill); }
+.td-menu { position: absolute; right: 40px; top: 100%; z-index: 5; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.15); padding: 4px; }
+.td-menu button { background: none; border: 0; text-align: left; padding: 6px 10px; cursor: pointer; color: var(--text); border-radius: 4px; }
+.td-menu button:hover { background: var(--hover); }
+.td-pager { text-align: center; padding: 8px; color: var(--muted); }
+.td-empty { padding: 32px 16px; color: var(--text-soft); }
+.td-hint { color: var(--faint); font-size: 0.8em; margin-top: 12px; }
+#todos-view dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--text); width: min(460px, 92vw); padding: 16px; }
+#todos-view dialog label { display: block; margin: 8px 0; font-size: 0.9em; color: var(--text-soft); }
+#todos-view dialog input, #todos-view dialog textarea, #todos-view dialog select { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
+.td-lbl { font-size: 0.9em; color: var(--text-soft); margin-top: 8px; }
+.td-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.td-chip { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 14px; padding: 3px 10px; cursor: pointer; }
+.td-chip.on { background: var(--hover); border-color: var(--line-accent); }
+.td-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
+.td-sp { flex: 1; }
+.td-danger { color: #b91c1c; }
+.td-setupcard { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; background: var(--panel); }
+.td-setupcard h3 { margin: 0 0 6px; font-size: 1em; }
+.td-setupcard ul { list-style: none; padding: 0; margin: 8px 0; }
+.td-setupcard li.ok { color: #15803d; }
+.td-setupcard li.bad { color: #b91c1c; }
+.td-setupcard code { display: block; margin: 6px 0; padding: 6px 8px; background: var(--inset); border-radius: 6px; word-break: break-all; font-size: 0.8em; }
+.td-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border: 1px solid #f3d9a4; background: #fff7e6; color: #7a4b00; border-radius: 8px; font-size: 0.9em; }
+.td-warn { color: #7a4b00; background: #fff7e6; border: 1px solid #f3d9a4; border-radius: 6px; padding: 6px 8px; font-size: 0.9em; }

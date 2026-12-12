@@ -181,7 +181,7 @@ export function updateErrorText(e) {
 }
 
 // ⌘/Ctrl + key -> page. The `<kbd>` hints in index.html must list exactly these keys, numbered in menu order (lib.test.js checks it).
-export const NAV_KEYS = { 1: "search", 2: "map", 3: "skills", 4: "subscribers", 5: "transcripts", 6: "pipeline", 7: "onedrive", ",": "settings" };
+export const NAV_KEYS = { 1: "search", 2: "map", 3: "skills", 4: "subscribers", 5: "transcripts", 6: "pipeline", 7: "onedrive", 8: "todos", ",": "settings" };
 
 // Number on the Market Intel menu row: items waiting in queues plus stale outputs.
 // Market Intel status line. `note` is the last manual Refresh: "checking", "failed", "owner" (not this machine) or "".
@@ -405,3 +405,47 @@ export function subDay(v) {
 }
 export const subShow = (v) => (v == null || v === "" ? "—" : typeof v === "number" ? v.toLocaleString("en-US") : String(v));
 export const subMoney = (v) => (v == null ? "—" : v >= 1e9 ? `$${(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
+
+// --- Todos page: pure helpers over the rows from `todos_list` (the aiwork schema). ---
+export const TODO_TABS = [["open", "New"], ["in_progress", "In Progress"], ["blocked", "On-Hold"], ["done", "Done (14d)"]];
+/** Primary button per status: label and the status it moves to. */
+export const TODO_NEXT = { open: ["Start", "in_progress"], in_progress: ["Complete", "done"], blocked: ["Resume", "in_progress"], done: ["Reopen", "open"] };
+export const TODO_PAGE = 8;
+
+/** A reminder has gone off when its time has passed and the task is not done. */
+export const todoFired = (t, now = Date.now()) => !!t.remind_at && t.status !== "done" && Date.parse(t.remind_at) <= now;
+
+/** Tab counts and whether a tab holds a gone-off reminder. */
+export function todoTabs(tasks, now = Date.now()) {
+  return TODO_TABS.map(([key, label]) => {
+    const rows = tasks.filter((t) => t.status === key);
+    return { key, label, count: rows.length, bell: rows.some((t) => todoFired(t, now)) };
+  });
+}
+
+/** The tab's rows, or every list when `query` is set (title, note or id). Gone-off reminders float to the top. */
+export function todoVisible(tasks, tab, query = "", now = Date.now()) {
+  const q = query.trim().toLowerCase();
+  const rows = tasks.filter((t) => (q ? `${t.title} ${t.note ?? ""} ${t.id}`.toLowerCase().includes(q) : t.status === tab));
+  return [...rows.filter((t) => todoFired(t, now)), ...rows.filter((t) => !todoFired(t, now))];
+}
+
+/** Quick reminder times in local time, as UTC ISO strings. "This afternoon" (3 PM) is left out once it has passed. */
+export function todoPresets(now = new Date()) {
+  const at = (d, h) => { const x = new Date(d); x.setHours(h, 0, 0, 0); return x; };
+  const tomorrow = new Date(now); tomorrow.setDate(now.getDate() + 1);
+  const monday = new Date(now); monday.setDate(now.getDate() + (((8 - now.getDay()) % 7) || 7));
+  const list = [["1h", "In 1 hour", new Date(now.getTime() + 3600e3)], ["pm", "This afternoon", at(now, 15)], ["tom", "Tomorrow 9 AM", at(tomorrow, 9)], ["mon", "Next Monday 9 AM", at(monday, 9)]];
+  return list.filter(([k, , d]) => k !== "pm" || d > now).map(([key, label, d]) => ({ key, label, iso: d.toISOString() }));
+}
+
+/** What a row click sends to Claude: `/todos <id>` when the aiwork skill can read this list, else a self-contained prompt. */
+export function todoPrompt(t, connected) {
+  if (connected) return `/todos ${t.id}`;
+  return `Help me with this todo: ${t.title}.${t.note ? ` Notes: ${t.note}.` : ""} Status: ${t.status}.`;
+}
+
+/** Done keeps no reminder, so an Undo must put the old one back. Only changed keys are sent (an unchanged remind_at re-arms it). */
+export function todoUndoPatch(before) {
+  return { status: before.status, ...(before.remind_at ? { remind_at: before.remind_at, remind_msg: before.remind_msg ?? "" } : {}) };
+}
