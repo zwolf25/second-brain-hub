@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
+import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -387,4 +387,26 @@ test("todos: row click prompt and undo patch", () => {
   assert.equal(todoPrompt(t, false), "Help me with this todo: Publish aiwork. Notes: prereq. Status: open.");
   assert.deepEqual(todoUndoPatch({ status: "in_progress", remind_at: "2026-12-12T09:00:00Z", remind_msg: null }), { status: "in_progress", remind_at: "2026-12-12T09:00:00Z", remind_msg: "" });
   assert.deepEqual(todoUndoPatch({ status: "open", remind_at: null }), { status: "open" });
+});
+
+test("normalizeName matches the Python normalize() vectors (subscriber_aliases.py)", () => {
+  const vectors = [
+    ["Gap, Inc", "gap"], ["GAP INCORPORATED", "gap"], ["H & M", "h and m"], ["H&M Co, Inc", "h and m"],
+    ["L'Oreal SA", "loreal sa"], ["LOreal Canada Inc.", "loreal canada"], ["Café   Rouge, LLC", "cafe rouge"],
+    ["The Cheesecake Factory > Canada", "cheesecake factory canada"], ["", ""], ["Inc", ""],
+  ];
+  for (const [raw, want] of vectors) assert.equal(normalizeName(raw), want, raw);
+  assert.equal(normalizeName(null), "");
+});
+
+test("subRows searches aliases and subMatchedAlias names the one that matched", () => {
+  const rows = [{ id: "1", name: "GAP INCORPORATED", aliases: ["Gap, Inc", "Old Navy Gap"] }, { id: "2", name: "Other", aliases: [] }, { id: "3", name: "Nameless" }];
+  const ids = (q) => subRows(rows, subDefaults(), q, "2026-12-13").map((r) => r.id).join("");
+  assert.equal(ids("gap inc"), "1");
+  assert.equal(ids("old navy"), "1");
+  assert.equal(ids("zzz"), "");
+  assert.equal(subMatchedAlias(rows[0], "old navy"), "Old Navy Gap");
+  assert.equal(subMatchedAlias(rows[0], "gap incorporated"), null);
+  assert.equal(subMatchedAlias(rows[0], ""), null);
+  assert.equal(subMatchedAlias(rows[2], "zzz"), null);
 });

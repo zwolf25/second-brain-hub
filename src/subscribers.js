@@ -1,5 +1,5 @@
 // Subscribers page. Rows stay in memory until the header Refresh; nothing from them is logged, stored or indexed (record opens are counted, number only).
-import { escapeHtml, SUB_PAGE, SUB_HEALTH, SUB_FILTERS, SUB_MODULES, SUB_SORTS, SUB_KIND, subDefaults, subVisible, subRows, subGroups, subCounts, subOptions, subChips, subDay, subShow, subMoney } from "./lib.js";
+import { escapeHtml, SUB_PAGE, SUB_HEALTH, SUB_FILTERS, SUB_MODULES, SUB_SORTS, SUB_KIND, subDefaults, subVisible, subRows, subGroups, subCounts, subOptions, subChips, subDay, subShow, subMoney, subMatchedAlias } from "./lib.js";
 
 const $ = (s) => document.querySelector(s);
 const CARDS = [["industry", "By industry"], ["segment", "By segment"], ["health", "By health", SUB_HEALTH], ["risk", "By risk level", ["High", "Medium", "Low", "None", "Can't Save", "Not set"]]];
@@ -38,7 +38,8 @@ function fields(r, o = {}) {
   const nums = [["Health · risk", `${esc(v.health)} · ${esc(v.risk)}`], ["ARR", subMoney(v.arr)], ["Renewal", escapeHtml(subDay(v.renewal))],
     ["Renewal stage", esc(v.rstage)], ["Locations", esc(v.locations)], ["Active users (30d)", esc(v.users)]];
   const kind = o.kind ? `${escapeHtml(o.kind)} · ` : "";
-  return `<span class="sb-top"><strong>${escapeHtml(v.name)}</strong>${o.badges ?? badges(r)}<span class="sb-sub">${kind}${[v.industry, v.segment, repeats(r, v.stage) ? null : v.stage].filter((x, i) => i < 2 || x).map(esc).join(" · ")}</span></span>
+  const via = subMatchedAlias(r, query);
+  return `<span class="sb-top"><strong>${escapeHtml(v.name)}</strong>${via ? `<span class="sb-sub">matched via ${escapeHtml(via)}</span>` : ""}${o.badges ?? badges(r)}<span class="sb-sub">${kind}${[v.industry, v.segment, repeats(r, v.stage) ? null : v.stage].filter((x, i) => i < 2 || x).map(esc).join(" · ")}</span></span>
     <span class="sb-sub sb-team">AM: ${esc(v.am)} · CSM: ${esc(v.csm)}</span>
     <span class="sb-nums">${nums.map(([l, x]) => `<span title="${l}: ${x}"><small>${l}</small>${x}</span>`).join("")}</span>`;
 }

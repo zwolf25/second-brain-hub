@@ -43,6 +43,8 @@ pub struct Row {
     pub family_name: Option<String>,
     /// The record's own name when `name` shows a display name.
     pub record_name: Option<String>,
+    /// Other names the account is known by (Jira, Gainsight, SFDC, Zendesk, parent, brand). Excludes `review` entries.
+    pub aliases: Vec<String>,
     /// Add-on module name to "Enabled" or "Not enabled" (feature flags only). Empty without flag data.
     pub modules: BTreeMap<String, String>,
 }
@@ -126,6 +128,9 @@ fn row_from(d: &Value) -> Option<Row> {
         rstage: shown(&renew["renewal_stage"]),
         prob: shown(&renew["renewal_probability"]),
         updated: text(&d["last_updated"]),
+        aliases: d["aliases"].as_array()
+            .map(|a| a.iter().filter(|e| e["confidence"].as_str() != Some("review")).filter_map(|e| text(&e["name"])).collect())
+            .unwrap_or_default(),
         modules: x["upsell_modules"].as_object()
             .map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), text(&v["status"])?))).collect())
             .unwrap_or_default(),
@@ -212,6 +217,14 @@ mod tests {
         .unwrap();
         assert_eq!((r.name.as_str(), r.record_name.as_deref(), r.kind.as_deref()), ("Williams-Sonoma", Some("WS STORES"), Some("merged")));
         assert_eq!((r.tags, r.family.as_deref(), r.family_name.as_deref()), (vec!["uc_copy".to_string()], Some("v:acme"), Some("Acme")));
+    }
+
+    #[test]
+    fn maps_aliases_without_review_entries() {
+        let r = row_from(&json!({"subscriber_id": "7", "subscriber_name": "A", "aliases": [
+            {"name": "Alpha", "source": "jira", "confidence": "confirmed"}, {"name": "Maybe", "source": "jira", "confidence": "review"}]})).unwrap();
+        assert_eq!(r.aliases, vec!["Alpha".to_string()]);
+        assert!(row_from(&json!({"subscriber_id": "8", "subscriber_name": "B"})).unwrap().aliases.is_empty());
     }
 
     #[test]
