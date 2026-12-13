@@ -1,1 +1,1 @@
-New Todos page (⌘8): park unfinished work, set reminders, and pick it up later. Your list is private to this computer, works without Claude, and can connect to Claude Code from the page.
+Search Subscribers by any name a customer goes by, such as a Jira, Gainsight or brand name, not just the Looker name. The row says which name matched.
