@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.25.1
+- **Why:** task `sasb1`. A subscriber is known by several names (Looker, Jira, Gainsight, Salesforce, Zendesk, brand), but Subscribers search only matched the Looker name, parent and ID.
+- **Backend (`subscribers.rs`):** each `Row` carries `aliases`, read from the record's top-level `aliases` list, leaving out entries with confidence `review`.
+- **Search (`lib.js`, `subscribers.js`):** `subRows` also matches aliases using the same normalizer as the owner's sync (`normalizeName`, shared test vectors in `lib.test.js`). `subMatchedAlias` gives the name that matched, and the row shows "matched via X" when only an alias matched.
+- **Checked:** `npm test` (40 pass, 0 fail); `cargo test subscribers` 5 pass.
+- **Not verified:** the "matched via" hint in the running app (layout, dark mode); Windows. Aliases appear only after the owner's sync has written them to the shared vault, so other users see nothing new until then.
+
 ## 0.25.0
 - **Why:** task `sbhp1`. Collaborators had no personal task list, and Zac's aiwork list (Dashboard Tasks rail, `todos` skill, Telegram) was only usable by him. aiwork was published generically (tokenminning v0.10.0) so one SQLite schema serves both.
 - **Backend (`todos.rs`, `lib.rs`, `Cargo.toml`):** `rusqlite` (bundled) reads and writes the aiwork schema: list (Done shown for 14 days), create with `id_seq` mnemonic ids, update (Done clears reminders; a changed `remind_at` resets `remind_sent_at`), reorder, delete, due, mark_sent. DB path: `AIWORK_DB`, else `~/.claude/tools/aiwork/tasks.db` if it exists (Zac; shared with the Dashboard), else `<app data>/tasks.db`. WAL and a 5 s busy timeout. Commands `todos_info/list/create/update/reorder/delete`.

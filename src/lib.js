@@ -313,14 +313,29 @@ function subInWindow(renewal, window, today) {
   return window === "Past" ? days < 0 : days >= 0 && days <= Number(window.match(/\d+/)[0]);
 }
 
+const NAME_SUFFIXES = new Set(["inc", "llc", "corp", "corporation", "co", "ltd", "limited", "holdings", "incorporated", "company", "lp", "llp", "plc", "the"]);
+/** Subscriber-name key; same spec as normalize() in crawl4ai/subscriber_aliases.py (lowercase, & to and, no accents/punctuation/legal suffixes). */
+export function normalizeName(s) {
+  return String(s ?? "").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, " ").split(" ").filter((w) => w && !NAME_SUFFIXES.has(w)).join(" ");
+}
+
+// Punctuation and spaces are ignored, so "H&R Block" finds "CW - HR Block".
+const squash = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const subQuery = (query) => squash(query.trim()) || query.trim().toLowerCase();
+/** The alias a search hit came through, or null when the name, parent, family or id already matches (or there is no query). */
+export function subMatchedAlias(r, query) {
+  const q = subQuery(query ?? "");
+  if (!q || squash([r.name, r.record_name, r.parent, r.family_name, r.id].filter(Boolean).join(" ")).includes(q)) return null;
+  return (r.aliases ?? []).find((a) => squash(a).includes(q)) ?? null;
+}
+
 /** state = subDefaults() shape; `min`/`max` are ARR in thousands. Returns a new filtered, sorted array. */
 export function subRows(rows, state, query, today) {
-  // Punctuation and spaces are ignored, so "H&R Block" finds "CW - HR Block".
-  const squash = (v) => v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const q = squash(query.trim()) || query.trim().toLowerCase();
+  const q = subQuery(query);
   const [, , dir] = SUB_SORTS.find((s) => s[0] === state.sort) ?? SUB_SORTS[0];
   const out = subVisible(rows, state).filter((r) => {
-    if (q && !squash([r.name, r.record_name, r.parent, r.family_name, r.id].filter(Boolean).join(" ")).includes(q)) return false;
+    if (q && !squash([r.name, r.record_name, r.parent, r.family_name, r.id].concat(r.aliases ?? []).filter(Boolean).join(" ")).includes(q)) return false;
     for (const [key, want] of Object.entries(state.f)) {
       // "mods" holds several module names; an account must have every one enabled.
       if (key === "mods" ? !want.every((m) => r.modules?.[m] === "Enabled") : key === "window" ? !subInWindow(r.renewal, want, today) : subValue(key, r) !== want) return false;
