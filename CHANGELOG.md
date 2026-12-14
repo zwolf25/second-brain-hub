@@ -6,7 +6,7 @@ Per-release detail (why and how). `ARCHITECTURE.md` describes the current state;
 - **Why:** follow-up to 0.25.2 for the Spotlight-launch report. The `mcp` package needs Python 3.10+, the macOS system `python3` is 3.9, and the "Server responds" check ran the Hub's own `python3` rather than what Claude Code runs, so a working connector could still show "not connected".
 - **Setup (`todos_setup.rs`):** `found_python` looks for Python 3.10+ in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, then PATH (each candidate is run to check its version); the `claude mcp add` command and the check use it. The handshake runs the registered `aiwork` command when it points at the Hub DB (`connector_command`). The missing-package hint is `pip install "mcp<2"`. Tests: `handshake_uses_the_registered_command`, `python_older_than_310_is_rejected`.
 - **UI (`todos.js`):** the checklist line reads "Python 3.10 or newer found".
-- **Checked:** `cargo test todos_setup` 6 pass; `npm test` 47 pass.
+- **Checked:** `cargo test todos_setup` 6 pass; `npm test` 47 pass; `cargo clippy --all-targets -D warnings` clean (the first push failed CI on a useless `.into()`, so the run never published; same version re-pushed).
 - **Not verified:** any of it in the running app; a machine with no Python 3.10+ (this Mac has only 3.9, so the lookup found none); Windows (`python` is still the only candidate). Setup still does not install `mcp` (BACKLOG F-28). The `mcp<2` pin is only in the hint text.
 
 ## 0.25.2

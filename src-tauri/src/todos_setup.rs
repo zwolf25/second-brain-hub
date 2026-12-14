@@ -64,7 +64,7 @@ fn claude_bin() -> PathBuf { claude_bin_in(home().as_deref()) }
 /// Arguments for `claude mcp add`. The server is named `aiwork` everywhere so Zac's existing entry is never duplicated.
 pub fn add_args(db: &Path, server: &Path) -> Vec<String> {
     ["mcp", "add", "--scope", "user", "aiwork", "-e"].iter().map(|s| s.to_string())
-        .chain([format!("AIWORK_DB={}", db.display()), "--".into(), python().into(), server.display().to_string()]).collect()
+        .chain([format!("AIWORK_DB={}", db.display()), "--".into(), python(), server.display().to_string()]).collect()
 }
 
 pub fn command_text(args: &[String]) -> String {
