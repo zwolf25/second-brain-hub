@@ -23,7 +23,28 @@ pub struct Check {
     pub ok: bool,
 }
 
-fn python() -> &'static str { if cfg!(windows) { "python" } else { "python3" } }
+/// The `mcp` package needs Python 3.10+, and the system `python3` on a Mac is older, so look for a newer one in the
+/// usual install spots (a Spotlight launch has a short PATH). `None` when no 3.10+ is found.
+fn found_python() -> Option<String> {
+    static PY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    PY.get_or_init(|| python_candidates(home().as_deref()).into_iter().find(|c| python_is_310(c))).clone()
+}
+
+fn python_candidates(home: Option<&Path>) -> Vec<String> {
+    if cfg!(windows) { return vec!["python".into()] }
+    let names = ["python3.13", "python3.12", "python3.11", "python3.10", "python3"];
+    let dirs: Vec<PathBuf> = home.map(|h| h.join(".local/bin")).into_iter().chain(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from)).collect();
+    let mut v: Vec<String> = dirs.iter().flat_map(|d| names.iter().map(move |n| d.join(n))).filter(|p| p.is_file()).map(|p| p.display().to_string()).collect();
+    v.extend(names.iter().map(|n| n.to_string()));
+    v
+}
+
+fn python_is_310(cmd: &str) -> bool {
+    Command::new(cmd).args(["-c", "import sys;print(int(sys.version_info>=(3,10)))"]).output()
+        .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "1")
+}
+
+fn python() -> String { found_python().unwrap_or_else(|| if cfg!(windows) { "python".into() } else { "python3".into() }) }
 
 fn home() -> Option<PathBuf> { std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from) }
 
@@ -52,6 +73,13 @@ pub fn command_text(args: &[String]) -> String {
 }
 
 /// True when the user-scope config in `~/.claude.json` has an `aiwork` server pointed at `db`.
+/// The `command` of the `aiwork` entry when it points at `db`: what Claude Code will actually run for it.
+pub fn connector_command(claude_json: &str, db: &Path) -> Option<String> {
+    if !connector_matches(claude_json, db) { return None }
+    let v = serde_json::from_str::<serde_json::Value>(claude_json).ok()?;
+    v["mcpServers"]["aiwork"]["command"].as_str().map(String::from)
+}
+
 pub fn connector_matches(claude_json: &str, db: &Path) -> bool {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(claude_json) else { return false };
     v["mcpServers"]["aiwork"]["env"]["AIWORK_DB"].as_str().is_some_and(|p| Path::new(p) == db)
@@ -77,10 +105,10 @@ fn skill_present() -> bool {
 }
 
 /// Starts the server and asks for its tool list over stdio (MCP initialize, then tools/list).
-fn handshake(server: &Path, db: &Path) -> Result<usize, String> {
-    let mut child = Command::new(python()).arg(server).current_dir(server.parent().unwrap_or(Path::new(".")))
+fn handshake(py: &str, server: &Path, db: &Path) -> Result<usize, String> {
+    let mut child = Command::new(py).arg(server).current_dir(server.parent().unwrap_or(Path::new(".")))
         .env("AIWORK_DB", db).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped())
-        .spawn().map_err(|e| format!("could not start {}: {e}", python()))?;
+        .spawn().map_err(|e| format!("could not start {py}: {e}"))?;
     let mut stdin = child.stdin.take().unwrap();
     let out = child.stdout.take().unwrap();
     let mut err = child.stderr.take().unwrap();
@@ -105,19 +133,21 @@ fn handshake(server: &Path, db: &Path) -> Result<usize, String> {
             let mut buf = String::new();
             let _ = std::io::Read::read_to_string(&mut err, &mut buf);
             let last = buf.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no response within 15 seconds");
-            Err(if last.contains("No module named 'mcp'") || last.contains("No module named \"mcp\"") { format!("the Python package `mcp` is missing: run `{} -m pip install mcp`", python()) } else { last.to_string() })
+            Err(if last.contains("No module named 'mcp'") || last.contains("No module named \"mcp\"") { format!("the Python package `mcp` is missing: run `{py} -m pip install \"mcp<2\"`") } else { last.to_string() })
         }
     }
 }
 
 pub fn check(app_data: &Path, db: &Path) -> Check {
     let server = server_dir(app_data).join("mcp_server.py");
-    let python_ok = Command::new(python()).arg("--version").output().is_ok_and(|o| o.status.success());
+    let python_ok = found_python().is_some();
     let cj = claude_json();
     let connector = cj.as_deref().is_some_and(|s| connector_matches(s, db));
     let conflict = if connector { None } else { cj.as_deref().and_then(|s| foreign_entry(s, &server_dir(app_data))) };
     let handshake = if python_ok && server.exists() {
-        Some(match handshake(&server, db) {
+        // Check what Claude Code will really run: the registered command when it points at this DB, else our Python.
+        let py = cj.as_deref().and_then(|s| connector_command(s, db)).unwrap_or_else(python);
+        Some(match handshake(&py, &server, db) {
             Ok(n) if n >= EXPECTED_TOOLS => String::new(),
             Ok(n) => format!("expected {EXPECTED_TOOLS} tools, got {n}"),
             Err(e) => e,
@@ -155,6 +185,19 @@ mod tests {
         assert!(!connector_matches(j, Path::new("/b/tasks.db")));
         assert!(!connector_matches("{}", Path::new("/a/tasks.db")));
         assert!(!connector_matches("not json", Path::new("/a/tasks.db")));
+    }
+
+    #[test]
+    fn handshake_uses_the_registered_command() {
+        let j = r#"{"mcpServers":{"aiwork":{"command":"/opt/py/python3.12","env":{"AIWORK_DB":"/a/tasks.db"}}}}"#;
+        assert_eq!(connector_command(j, Path::new("/a/tasks.db")).as_deref(), Some("/opt/py/python3.12"));
+        assert_eq!(connector_command(j, Path::new("/b/tasks.db")), None);
+    }
+
+    #[test]
+    fn python_older_than_310_is_rejected() {
+        assert!(!python_is_310("/definitely/not/python"));
+        if let Some(p) = found_python() { assert!(python_is_310(&p)); }
     }
 
     #[test]

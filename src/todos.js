@@ -35,7 +35,7 @@ function renderSetup() {
   const hs = conn.handshake;
   slot.innerHTML = `<div class="td-setupcard"><h3>${ready ? "Claude is connected to Todos" : "Connect Claude to Todos"}</h3>
     <p>Your list works without this. Connecting lets Claude park work into it and open a todo with /todos.</p>
-    <ul>${li(conn.python, "Python 3 found")}${li(conn.connector, "Connector “aiwork” in Claude Code")}
+    <ul>${li(conn.python, "Python 3.10 or newer found")}${li(conn.connector, "Connector “aiwork” in Claude Code")}
     ${hs === null ? li(false, "Server not installed yet") : li(hs === "", hs === "" ? "Server responds" : `Server check: ${escapeHtml(hs)}`)}
     ${li(conn.skill, "/todos skill installed (Second Brain skills plugin)")}</ul>
     ${conn.conflict ? `<p class="td-warn">Another “aiwork” connector is already set up in Claude Code (${escapeHtml(conn.conflict)}). Setup will not replace it. If it is yours, it already works with the shared list; otherwise remove it first with <code>claude mcp remove --scope user aiwork</code>.</p>` : ""}
