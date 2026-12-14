@@ -2,6 +2,14 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.25.2
+- **Why:** a collaborator opened the Hub from Spotlight and Todos setup said "claude not found" although `claude` was installed at `~/.local/bin`: a Spotlight or Dock launch gets a short PATH. Also builds the drag-and-drop reorder (BACKLOG F-27) and a B key.
+- **Setup (`todos_setup.rs`):** `install` runs `claude` by absolute path, found in `~/.local/bin`, `/opt/homebrew/bin` or `/usr/local/bin`, else bare `claude` on PATH. New test `claude_is_found_in_local_bin_off_path`.
+- **Todos (`todos.js`, `styles.css`, `index.html`):** rows on New, In Progress and On-Hold drag by a ⠿ grip and call the existing `todos_reorder`; a line shows the drop spot. No grip on Done or during a search. **B** moves the selected row to the bottom (mirror of T).
+- **Window (`tauri.conf.json`):** `dragDropEnabled: false`, so Tauri's file-drop handler does not swallow in-page drags on Windows. Nothing in `src/` uses file drops.
+- **Checked:** `npm test` 47 pass; `cargo test todos_setup` 4 pass; dragging in the dev app (Mac, tried by the owner).
+- **Not verified:** the B key in the running app; Windows (drag, and the `claude.exe` lookup); the Spotlight launch itself. Drag reorders the current page only, so a row cannot cross pages. The `python3` lookup still uses a bare name and can miss on a Spotlight launch. The `mcp<2` pin, Python 3.10+ lookup and handshake banner check are not in this release.
+
 ## 0.25.1
 - **Why:** task `sasb1`. A subscriber is known by several names (Looker, Jira, Gainsight, Salesforce, Zendesk, brand), but Subscribers search only matched the Looker name, parent and ID.
 - **Backend (`subscribers.rs`):** each `Row` carries `aliases`, read from the record's top-level `aliases` list, leaving out entries with confidence `review`.

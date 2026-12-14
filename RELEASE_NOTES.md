@@ -1,1 +1,1 @@
-Search Subscribers by any name a customer goes by, such as a Jira, Gainsight or brand name, not just the Looker name. The row says which name matched.
+Todos rows now drag to reorder, and B sends the selected todo to the bottom. Todos setup now finds Claude when the Hub is opened from Spotlight.

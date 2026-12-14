@@ -1702,6 +1702,10 @@ label.transcripts-toggle {
 .td-n { margin-left: 6px; font-size: 0.8em; color: var(--faint); }
 .td-row { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--line-soft); border-radius: 6px; }
 .td-row.sel { background: var(--hover); }
+.td-grip { color: var(--faint); cursor: grab; flex: none; user-select: none; }
+.td-row.dragging { opacity: 0.4; }
+.td-row.drop-before { box-shadow: 0 -2px 0 var(--line-accent); }
+.td-row.drop-after { box-shadow: 0 2px 0 var(--line-accent); }
 .td-row.fired { background: #fdecec; }
 .td-main { flex: 1; min-width: 0; cursor: pointer; }
 .td-title { overflow: hidden; text-overflow: ellipsis; }

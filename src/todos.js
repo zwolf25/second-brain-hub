@@ -78,13 +78,13 @@ function render() {
   const rows = todoVisible(tasks, tab, query), pages = Math.max(1, Math.ceil(rows.length / TODO_PAGE));
   if (page >= pages) page = 0;
   if (!rows.length) { list.innerHTML = `<div class="td-empty">${query ? "No matches." : "Nothing here."}</div>`; return; }
-  const presets = todoPresets();
+  const presets = todoPresets(), canDrag = !query && tab !== "done";
   list.innerHTML = rows.slice(page * TODO_PAGE, (page + 1) * TODO_PAGE).map((t) => {
     const fired = todoFired(t), next = TODO_NEXT[t.status];
     const rem = t.remind_at && t.status !== "done" ? `<div class="td-rem">${fired ? "🔔" : "⏰"} ${escapeHtml(fmt(t.remind_at))}${t.remind_msg ? ` · ${escapeHtml(t.remind_msg)}` : ""}</div>` : "";
     const menu = menuFor === t.id ? `<div class="td-menu">${presets.map((p) => `<button type="button" data-preset="${p.iso}">${p.label}</button>`).join("")}<button type="button" data-act="edit">Pick date and message…</button></div>` : "";
-    return `<div class="td-row${fired ? " fired" : ""}${sel === t.id ? " sel" : ""}" data-id="${escapeHtml(t.id)}">
-      <span class="td-dot s-${t.status}"></span>
+    return `<div class="td-row${fired ? " fired" : ""}${sel === t.id ? " sel" : ""}" data-id="${escapeHtml(t.id)}"${canDrag ? ' draggable="true"' : ""}>
+      ${canDrag ? '<span class="td-grip" title="Drag to reorder" aria-hidden="true">⠿</span>' : ""}<span class="td-dot s-${t.status}"></span>
       <div class="td-main" data-act="open" tabindex="0"><div class="td-title">${escapeHtml(t.title)} <span class="td-id">${escapeHtml(t.id)}</span></div>${rem}</div>
       ${fired ? '<button type="button" class="topbar-btn" data-act="bell">Snooze</button><button type="button" class="td-icon" data-act="dismiss" title="Dismiss reminder" aria-label="Dismiss reminder">✕</button>'
               : t.status === "done" ? "" : '<button type="button" class="td-icon" data-act="bell" title="Remind me" aria-label="Remind me">🔔+</button>'}
@@ -185,6 +185,27 @@ export function initTodos(deps) {
     if (a === "open") return api.openClaude(todoPrompt(task, claudeReady()));
     render();
   });
+  // Drag a row onto another to put it in that spot; the page's visible order is then renumbered by `reorder`.
+  const list = $("#todos-list");
+  let dragId = null;
+  const rowOf = (e) => e.target.closest?.(".td-row");
+  list.addEventListener("dragstart", (e) => { const r = rowOf(e); if (!r) return; dragId = r.dataset.id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", dragId); r.classList.add("dragging"); });
+  list.addEventListener("dragover", (e) => {
+    const r = rowOf(e); if (!dragId || !r) return;
+    e.preventDefault();
+    list.querySelectorAll(".drop-before, .drop-after").forEach((x) => x.classList.remove("drop-before", "drop-after"));
+    if (r.dataset.id !== dragId) r.classList.add(e.clientY < r.getBoundingClientRect().top + r.offsetHeight / 2 ? "drop-before" : "drop-after");
+  });
+  list.addEventListener("dragend", () => { dragId = null; render(); });
+  list.addEventListener("drop", (e) => {
+    const r = rowOf(e); if (!dragId || !r || r.dataset.id === dragId) return;
+    e.preventDefault();
+    const after = e.clientY >= r.getBoundingClientRect().top + r.offsetHeight / 2;
+    const ids = [...list.querySelectorAll(".td-row")].map((x) => x.dataset.id).filter((x) => x !== dragId);
+    ids.splice(ids.indexOf(r.dataset.id) + (after ? 1 : 0), 0, dragId);
+    const id = dragId; dragId = null;
+    reorder(id, ids);
+  });
   document.addEventListener("click", (e) => { if (menuFor && !e.target.closest(".td-menu, [data-act=bell]")) { menuFor = null; render(); } });
   $("#td-q").addEventListener("input", (e) => { query = e.target.value; page = 0; render(); });
   $("#td-a-ok").addEventListener("click", doAdd);
@@ -205,6 +226,7 @@ export function initTodos(deps) {
     else if (k === "e" && sel) openEdit(get(sel));
     else if (k === "z") doUndo();
     else if (k === "t" && sel) reorder(sel, [sel, ...ids.filter((x) => x !== sel)]);
+    else if (k === "b" && sel) reorder(sel, [...ids.filter((x) => x !== sel), sel]);
     else if (k === "arrowdown" || k === "arrowup") {
       e.preventDefault();
       const d = k === "arrowdown" ? 1 : -1;

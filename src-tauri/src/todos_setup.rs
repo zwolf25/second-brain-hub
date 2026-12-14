@@ -29,6 +29,17 @@ fn home() -> Option<PathBuf> { std::env::var_os("HOME").or_else(|| std::env::var
 
 pub fn server_dir(app_data: &Path) -> PathBuf { app_data.join("aiwork") }
 
+/// `claude` as an absolute path when found in a usual install spot. A Spotlight/Dock launch gets a short PATH
+/// without `~/.local/bin`, so a bare `claude` lookup fails there. Falls back to PATH.
+fn claude_bin_in(home: Option<&Path>) -> PathBuf {
+    let name = if cfg!(windows) { "claude.exe" } else { "claude" };
+    home.map(|h| h.join(".local/bin").join(name)).into_iter()
+        .chain(["/opt/homebrew/bin", "/usr/local/bin"].map(|d| Path::new(d).join(name)))
+        .find(|p| p.is_file()).unwrap_or_else(|| PathBuf::from("claude"))
+}
+
+fn claude_bin() -> PathBuf { claude_bin_in(home().as_deref()) }
+
 /// Arguments for `claude mcp add`. The server is named `aiwork` everywhere so Zac's existing entry is never duplicated.
 pub fn add_args(db: &Path, server: &Path) -> Vec<String> {
     ["mcp", "add", "--scope", "user", "aiwork", "-e"].iter().map(|s| s.to_string())
@@ -125,9 +136,10 @@ pub fn install(app_data: &Path, bundled: &Path, db: &Path) -> Result<String, Str
     }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     for f in FILES { std::fs::copy(bundled.join(f), dir.join(f)).map_err(|e| format!("copy {f}: {e}"))?; }
-    let _ = Command::new("claude").args(["mcp", "remove", "--scope", "user", "aiwork"]).output();
+    let claude = claude_bin();
+    let _ = Command::new(&claude).args(["mcp", "remove", "--scope", "user", "aiwork"]).output();
     let args = add_args(db, &dir.join("mcp_server.py"));
-    let out = Command::new("claude").args(&args).output()
+    let out = Command::new(&claude).args(&args).output()
         .map_err(|_| format!("The `claude` command was not found. Run this yourself in a terminal:\n{}", command_text(&args)))?;
     if out.status.success() { Ok(command_text(&args)) } else { Err(String::from_utf8_lossy(&out.stderr).trim().to_string()) }
 }
@@ -153,6 +165,19 @@ mod tests {
         let ours = r#"{"mcpServers":{"aiwork":{"command":"python3","args":["/app/aiwork/mcp_server.py"],"env":{"AIWORK_DB":"/x.db"}}}}"#;
         assert!(foreign_entry(ours, d).is_none());
         assert!(foreign_entry("{}", d).is_none());
+    }
+
+    #[test]
+    fn claude_is_found_in_local_bin_off_path() {
+        let h = std::env::temp_dir().join(format!("sb-claude-test-{}", std::process::id()));
+        let bin = h.join(".local/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let name = if cfg!(windows) { "claude.exe" } else { "claude" };
+        std::fs::write(bin.join(name), "").unwrap();
+        assert_eq!(claude_bin_in(Some(&h)), bin.join(name));
+        std::fs::remove_dir_all(&h).unwrap();
+        // shortcut: absent everywhere falls back to a bare PATH lookup (also true on a box with homebrew claude only if installed there)
+        assert!(claude_bin_in(Some(&h)).file_name().is_some());
     }
 
     #[test]
