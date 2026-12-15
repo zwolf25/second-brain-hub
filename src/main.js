@@ -1,7 +1,7 @@
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
 import { initTodos, showTodosView, refreshTodos } from "./todos.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
-import { STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName } from "./lib.js";
+import { STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName } from "./lib.js";
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -1618,6 +1618,9 @@ function renderSkillsDefault() {
   renderSkillRows(allSkills.slice(0, SKILLS_RECENT_COUNT), allSkills.length > SKILLS_RECENT_COUNT);
 }
 
+let synonymGroups = [];
+invoke("get_synonyms").then((g) => (synonymGroups = g)).catch(() => {});
+
 function applySkillsSearch() {
   const q = skillsSearchInput.value.trim();
   if (!q) {
@@ -1625,7 +1628,7 @@ function applySkillsSearch() {
     return;
   }
   const scored = allSkills
-    .map((s) => ({ s, score: fuzzyScore(q, `${s.name} ${s.plugin} ${s.description}`) }))
+    .map((s) => ({ s, score: synonymAlts(q, synonymGroups).map((a) => fuzzyScore(a, `${s.name} ${s.plugin} ${s.description}`)).filter((x) => x !== null).sort((a, b) => a - b)[0] ?? null }))
     .filter((m) => m.score !== null)
     .sort((a, b) => a.score - b.score)
     .map((m) => m.s);
@@ -1819,6 +1822,16 @@ async function runSearch() {
   countSearch(query);
   resultsEl.innerHTML = "";
   emptyStateEl.textContent = (query || narrowing) && results.length === 0 ? "No matches." : "";
+  if (query && results.length < 3) {
+    invoke("suggest_query", { query }).then((s) => {
+      if (!s || searchInput.value.trim() !== query) return;
+      const li = document.createElement("li");
+      li.className = "results-heading did-you-mean";
+      li.innerHTML = `Did you mean <a href="#">${escapeHtml(s)}</a>?`;
+      li.querySelector("a").addEventListener("click", (e) => { e.preventDefault(); searchInput.value = s; runSearch(); });
+      resultsEl.prepend(li);
+    }).catch(() => {});
+  }
   if (!query && results.length) {
     const h = document.createElement("li");
     h.className = "results-heading";
@@ -1840,6 +1853,7 @@ async function runSearch() {
     const isNew = !query && sinceSeen && r.updated && r.updated > sinceSeen;
     li.innerHTML = `
       <div class="result-title">${escapeHtml(r.title)}${isNew ? '<span class="badge-new">New</span>' : ""}${isStale(r.updated) ? '<span class="badge-stale">Stale</span>' : ""}</div>
+      ${r.section ? `<div class="result-section">› ${escapeHtml(r.section)}${r.also_in?.length ? ` · also in ${r.also_in.map(escapeHtml).join(", ")}` : ""}</div>` : ""}
       <div class="result-snippet">${r.snippet || ""}</div>
       <div class="result-meta">${escapeHtml(formatUpdated(r.updated))}</div>
     `;
@@ -1856,6 +1870,15 @@ async function runSearch() {
       runSearch();
     });
     resultsEl.appendChild(more);
+  }
+  if (query) {
+    const miss = document.createElement("li");
+    miss.className = "results-more search-missed";
+    miss.textContent = "Search missed something?";
+    miss.addEventListener("click", () => {
+      invoke("log_search_miss", { query }).then(() => (miss.textContent = "Logged, thanks.")).catch(() => (miss.textContent = "Could not log."));
+    }, { once: true });
+    resultsEl.appendChild(miss);
   }
 }
 
@@ -2269,7 +2292,7 @@ function renderPipeline() {
   const people = (a) => (a ? `<div class="muted pl-pm">PM: ${escapeHtml(a.pm?.join(", ") || "none listed")} · PMM: ${escapeHtml(a.pmm?.join(", ") || "none listed")}${a.check ? " (to confirm)" : ""}</div>` : "");
   const row = (o) => { const p = plData.paths?.[o.name]; return `<div class="pl-row" ${p ? `data-doc="${escapeHtml(p)}" title="Double-click to open"` : ""}><div><b>${escapeHtml(outputLabel(o.name))}</b> <span class="pl-dot ${o.stale ? "stale" : "fresh"}"></span><span class="muted">${o.stale ? "stale" : "current"}</span>${people(asg(o))}<div class="muted">${o.output_date ? `${o.new_upstream} ${newWhat} since this was last updated on ${escapeHtml(o.output_date)}` : "no update date found, so treated as stale"}</div></div><div class="pl-acts">${p ? `<button class="topbar-btn" data-openbtn="${escapeHtml(p)}" title="Open the markdown">Open</button><button class="topbar-btn" data-folder="${escapeHtml(p)}" title="Show the folder with the markdown, docx and notes">Show folder</button>` : ""}${showUpdate(o) ? `<button class="topbar-btn" data-run="/${escapeHtml(o.refresh)}">Update</button>` : ""}</div></div>`; };
   const ordered = [...need, ...list.filter((o) => !o.stale)];
-  const shown = planSearch(ordered, plQuery[plTab], plTab, plData.assignments);
+  const shown = planSearch(ordered, plQuery[plTab], plTab, plData.assignments, synonymGroups);
   rows.innerHTML = (plTab === "pmd" && plData.assignments_as_of ? `<div class="muted pl-pm">PM and PMM as of the Confluence Product Area Assignments page, ${escapeHtml(plData.assignments_as_of)}.</div>` : "") + (plTab in plQuery ? `<input id="pl-pmd-q" type="search" placeholder="${plTab === "pmd" ? "Search by keyword, PMD name, product manager or product marketing manager..." : "Search by name..."}" value="${escapeHtml(plQuery[plTab])}">` : "") + (plTab === "comp" ? compHtml(tabs.comp, status, plQuery.comp) : (shown.map(row).join("") || `<div class="muted">Nothing here.</div>`));
   renderVoc();
 }
@@ -2278,7 +2301,7 @@ function renderPipeline() {
 // Search filters every section. Actions are the existing data-run / data-openbtn / data-folder hooks.
 function compHtml(comp, status, q = "") {
   const s = compSections(comp, { profiles: status.competitor_profiles ?? {}, added: status.competitors_added ?? [], watch: status.competitors_watch ?? [] });
-  const ok = (name) => planSearch([{ name }], q, "comp").length > 0;
+  const ok = (name) => planSearch([{ name }], q, "comp", {}, synonymGroups).length > 0;
   const path = (name) => plData.paths?.[name];
   const sec = (title, n) => `<div class="pl-sec">${title}${n === "" ? "" : ` <i>${n}</i>`}</div>`;
   const update = (o) => (showUpdate(o) ? `<button class="topbar-btn" data-run="/${escapeHtml(o.refresh)}">Update</button>` : "");

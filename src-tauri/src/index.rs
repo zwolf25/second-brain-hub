@@ -1,7 +1,8 @@
 use crate::frontmatter;
 use anyhow::{Context, Result};
 use std::path::Path;
-use tantivy::schema::{Field, Schema, STORED, STRING, TEXT};
+use tantivy::schema::{Field, IndexRecordOption, Schema, TextFieldIndexing, TextOptions, STORED, STRING};
+use tantivy::tokenizer::{Language, LowerCaser, RemoveLongFilter, SimpleTokenizer, Stemmer, TextAnalyzer};
 use tantivy::{doc, Index, IndexWriter};
 use walkdir::WalkDir;
 
@@ -14,18 +15,38 @@ pub struct Fields {
     pub updated: Field,
     /// Topics joined by '\n', stored only (the searchable form is `topics`).
     pub topic_list: Field,
+    /// Heading of the section this doc holds ("" for the text before the first `## `).
+    pub section: Field,
+    /// Position of the section in its file; 0 = first (the one `recent()` reads).
+    pub sec_no: Field,
+}
+
+pub const STEM_TOKENIZER: &str = "en_stem";
+
+/// Lowercasing tokenizer, with English stemming when `stem` is set (same chain the index uses).
+pub fn analyzer(stem: bool) -> TextAnalyzer {
+    let b = TextAnalyzer::builder(SimpleTokenizer::default()).filter(RemoveLongFilter::limit(40)).filter(LowerCaser);
+    if stem { b.filter(Stemmer::new(Language::English)).build() } else { b.build() }
+}
+
+fn stemmed_text() -> TextOptions {
+    TextOptions::default()
+        .set_indexing_options(TextFieldIndexing::default().set_tokenizer(STEM_TOKENIZER).set_index_option(IndexRecordOption::WithFreqsAndPositions))
+        .set_stored()
 }
 
 pub fn build_schema() -> (Schema, Fields) {
     let mut builder = Schema::builder();
     let path = builder.add_text_field("path", STRING | STORED);
-    let title = builder.add_text_field("title", TEXT | STORED);
-    let body = builder.add_text_field("body", TEXT | STORED);
-    let topics = builder.add_text_field("topics", TEXT | STORED);
+    let title = builder.add_text_field("title", stemmed_text());
+    let body = builder.add_text_field("body", stemmed_text());
+    let topics = builder.add_text_field("topics", stemmed_text());
     let updated = builder.add_text_field("updated", STRING | STORED);
     let topic_list = builder.add_text_field("topic_list", STORED);
+    let section = builder.add_text_field("section", STORED);
+    let sec_no = builder.add_u64_field("sec_no", STORED);
     let schema = builder.build();
-    (schema, Fields { path, title, body, topics, updated, topic_list })
+    (schema, Fields { path, title, body, topics, updated, topic_list, section, sec_no })
 }
 
 /// Full rebuild: wipes and recreates the on-disk index, then walks the vault
@@ -39,6 +60,7 @@ pub fn rebuild(index_dir: &Path, vault_path: &Path) -> Result<usize> {
 
     let (schema, fields) = build_schema();
     let index = Index::create_in_dir(index_dir, schema).context("creating tantivy index")?;
+    index.tokenizers().register(STEM_TOKENIZER, analyzer(true));
     let mut writer: IndexWriter = index.writer(50_000_000)?;
 
     let mut count = 0usize;
@@ -62,14 +84,20 @@ pub fn rebuild(index_dir: &Path, vault_path: &Path) -> Result<usize> {
         let parsed = frontmatter::parse(&raw, filename);
         let rel_path = path.to_string_lossy().to_string();
 
-        writer.add_document(doc!(
-            fields.path => rel_path,
-            fields.title => parsed.title,
-            fields.body => parsed.body,
-            fields.topics => parsed.topics,
-            fields.updated => parsed.updated,
-            fields.topic_list => parsed.topic_list.join("\n"),
-        ))?;
+        // One doc per `## ` section; title/topics are copied so every section can match them.
+        let topic_list = parsed.topic_list.join("\n");
+        for (n, (heading, text)) in split_sections(&parsed.body).into_iter().enumerate() {
+            writer.add_document(doc!(
+                fields.path => rel_path.clone(),
+                fields.title => parsed.title.clone(),
+                fields.body => text,
+                fields.topics => parsed.topics.clone(),
+                fields.updated => parsed.updated.clone(),
+                fields.topic_list => topic_list.clone(),
+                fields.section => heading,
+                fields.sec_no => n as u64,
+            ))?;
+        }
         count += 1;
     }
 
@@ -77,9 +105,33 @@ pub fn rebuild(index_dir: &Path, vault_path: &Path) -> Result<usize> {
     Ok(count)
 }
 
+/// Split markdown on `## ` headings (outside code fences) into (heading, text) pairs.
+/// Always returns at least one entry; the first is the text before any heading.
+fn split_sections(body: &str) -> Vec<(String, String)> {
+    let mut out = vec![(String::new(), String::new())];
+    let mut fenced = false;
+    for line in body.lines() {
+        if line.trim_start().starts_with("```") {
+            fenced = !fenced;
+        }
+        if !fenced && line.starts_with("## ") {
+            out.push((line[3..].trim().to_string(), String::new()));
+        }
+        let cur = &mut out.last_mut().unwrap().1;
+        cur.push_str(line);
+        cur.push('\n');
+    }
+    // Drop an empty preamble unless it is the only section.
+    if out.len() > 1 && out[0].1.trim().is_empty() {
+        out.remove(0);
+    }
+    out
+}
+
 pub fn open(index_dir: &Path) -> Result<(Index, Fields)> {
     let (_, fields) = build_schema();
     let index = Index::open_in_dir(index_dir).context("opening tantivy index")?;
+    index.tokenizers().register(STEM_TOKENIZER, analyzer(true));
     Ok((index, fields))
 }
 

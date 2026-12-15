@@ -263,15 +263,30 @@ export function compSections(outputs = [], { profiles = {}, added = [], watch = 
 }
 
 // Market Intel tab search: every word must match. Competitive matches the name only; PMDs also match PM, PMM, modules and summary.
-export function planSearch(outputs, query, tab, assignments = {}) {
-  const words = (query ?? "").trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if (!words.length) return outputs;
+// The query plus a variant for each synonym group member it contains as whole words ("wo" -> "work order").
+export function synonymAlts(query, groups = []) {
+  const q = (query ?? "").trim().toLowerCase();
+  const alts = [q];
+  for (const g of groups) {
+    for (const m of g) {
+      const at = q.search(new RegExp(`(^|\\s)${m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=\\s|$)`));
+      if (at === -1) continue;
+      const start = q.indexOf(m, at);
+      for (const o of g) if (o !== m) alts.push(q.slice(0, start) + o + q.slice(start + m.length));
+    }
+  }
+  return [...new Set(alts)];
+}
+
+export function planSearch(outputs, query, tab, assignments = {}, synonyms = []) {
+  const alts = synonymAlts(query, synonyms).map((a) => a.split(/\s+/).filter(Boolean));
+  if (!alts[0].length) return outputs;
   const hay = (o) => {
     if (tab !== "pmd") return o.name.toLowerCase();
     const a = assignments[o.name.replace(/^PMD:\s*/, "")];
     return [o.name, a?.pm, a?.pmm, a?.modules, a?.summary].flat().filter(Boolean).join(" ").toLowerCase();
   };
-  return outputs.filter((o) => words.every((w) => hay(o).includes(w)));
+  return outputs.filter((o) => alts.some((words) => words.every((w) => hay(o).includes(w))));
 }
 
 // --- Subscribers page: filtering, sorting and overview counts over the slim rows from `list_subscribers`. ---

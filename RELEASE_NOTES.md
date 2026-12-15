@@ -1,1 +1,1 @@
-Todos setup now finds a Python 3.10 or newer, checks the connection the way Claude Code runs it, and suggests the right `mcp` install command.
+Search now matches as you type, understands plurals and abbreviations like WO and FM, shows which section of a wiki matched, and suggests a fix for typos. A new "Search missed something?" link records searches that should have found something.

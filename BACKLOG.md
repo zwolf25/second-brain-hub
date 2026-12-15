@@ -28,6 +28,9 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 | 17 | TD-32 | Debt | **Todos on Windows:** bundled sqlite build, `python` vs `python3`, `claude` lookup, notification delivery. | 3 | 3 | 9 | Shipped unchecked, like TD-6. |
 | 18 | TD-33 | Debt | **`src-tauri/aiwork/` is a copy of tokenminning `tools/aiwork/`.** Re-sync on every aiwork release, or fetch at build time. | 2 | 2 | 8 | Drift would break the handshake count. |
 | 19 | F-28 | Feature | **Todos setup: install the `mcp` Python package** (or use a private venv). Fresh Macs fail the handshake today. | 3 | 3 | 9 | Found 2026-12-11: system python3 has no `mcp`. |
+| 20 | F-29 | Feature | **Semantic search (embeddings).** Gated: build only if the "Search missed" log (`logs/retrieval-gaps.md`) shows repeated misses that synonyms and stemming did not fix. Spike fastembed-rs over section docs, merge with BM25 by reciprocal rank fusion; measure binary size and index time on Windows first. | 2 | 4 | 4 | 0 recorded misses as of 2026-10-25. Plan: task isbh1. |
+| 21 | F-30 | Feature | **Open a result at its section.** Check whether the viewer can scroll to a heading, then pass `section` on double-click. | 2 | 2 | 8 | 0.26.0 shows the section but opens the whole file. |
+| 22 | TD-34 | Debt | **Incremental indexing.** Watcher passes no paths; delete-by-path + add per changed file. Only if the `indexed N docs ... ms` log line shows seconds (0.66 s for 272 section docs today). | 1 | 4 | 2 | Deferred in 0.26.0. |
 
 (F-16 in Done below is the 0.17.0 usage counters; the open download check was renumbered F-17 on 2026-11-20 to remove the clash.)
 
@@ -54,6 +57,7 @@ Other Dependabot PRs: #11 and #13 passed CI. #10 (`walkdir`) passed Windows; its
 ## Done
 | ID | Item | Release |
 |----|------|---------|
+| F-31 | Search upgrade (task isbh1): prefix, synonyms, section results, stemming, did-you-mean, recency, regression set, "Search missed" link (not run in the app; incremental indexing and semantic search left open as TD-34, F-29) | 0.26.0 |
 | F-27 | Todos: drag-and-drop reorder, plus B to bottom and a `claude` lookup that works from a Spotlight launch (not re-tested on Windows; drag is per page) | 0.25.2 |
 | TD-29 | `/silentConfig` start only when OneDrive is signed in (not tested on a signed-out Mac) | 0.24.0 |
 | F-23 | Restart OneDrive button (Mac tested in a packaged debug build; Windows untested, see F-22), clearer fix steps, no extra yellow cards beside `uploads_failing` | 0.22.7 |

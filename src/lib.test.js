@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch } from "./lib.js";
+import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -409,4 +409,12 @@ test("subRows searches aliases and subMatchedAlias names the one that matched", 
   assert.equal(subMatchedAlias(rows[0], "gap incorporated"), null);
   assert.equal(subMatchedAlias(rows[0], ""), null);
   assert.equal(subMatchedAlias(rows[2], "zzz"), null);
+});
+
+test("synonymAlts: whole-word group members expand, others do not", () => {
+  const g = [["wo", "work order"]];
+  assert.deepEqual(synonymAlts("wo", g), ["wo", "work order"]);
+  assert.deepEqual(synonymAlts("open work order", g), ["open work order", "open wo"]);
+  assert.deepEqual(synonymAlts("two", g), ["two"]);
+  assert.equal(planSearch([{ name: "Facility Manager" }], "fm", "comp", {}, [["fm", "facility manager"]]).length, 1);
 });

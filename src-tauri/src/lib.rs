@@ -13,6 +13,7 @@ mod pipeline;
 mod plugins;
 mod render;
 mod stubs;
+mod synonyms;
 mod search;
 mod skills;
 mod subscribers;
@@ -191,6 +192,7 @@ fn reindex(app: &AppHandle) {
     set_status(IndexStatus::Indexing);
     let started = std::time::Instant::now();
 
+    synonyms::load(&vault_path);
     match index::rebuild(&state.index_dir, &vault_path) {
         Ok(count) => match index::open(&state.index_dir) {
             Ok((idx, fields)) => {
@@ -324,6 +326,19 @@ fn audit_count(app: AppHandle, field: String) {
     if matches!(field.as_str(), "hub_searches" | "hub_wikis_opened" | "hub_intel_opened" | "hub_subscribers_opened" | "hub_todos_added" | "hub_todos_done") {
         audit::bump(&app.state::<Arc<AppState>>().transcripts_dir, &field, 1);
     }
+}
+
+/// Appends a missed search to `<vault>/logs/retrieval-gaps.md` when that log exists (the personal vault),
+/// else to `search-missed.md` in the app config dir, so the "is semantic search needed" trigger gets measured.
+#[tauri::command]
+fn log_search_miss(state: State<Arc<AppState>>, query: String) -> Result<(), String> {
+    use std::io::Write;
+    let query: String = query.chars().filter(|c| !c.is_control()).take(200).collect();
+    let vault_log = state.config.lock_recover().vault_path.clone().map(|v| v.join("logs").join("retrieval-gaps.md")).filter(|p| p.exists());
+    let path = vault_log.unwrap_or_else(|| state.config_dir.join("search-missed.md"));
+    let today = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86_400) as i64;
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(|e| e.to_string())?;
+    writeln!(f, "\n- {} Hub search missed: \"{}\"", search::ymd(today), query.replace('"', "'")).map_err(|e| e.to_string())
 }
 
 /// Converts/categorizes any new transcripts, logs `auto_other` events, flushes the audit queue,
@@ -905,6 +920,18 @@ fn family_filter(state: &AppState, family: Option<String>) -> Option<std::collec
 }
 
 #[tauri::command]
+fn suggest_query(state: State<Arc<AppState>>, query: String) -> Option<String> {
+    let guard = state.tantivy.lock_recover();
+    let (idx, fields) = guard.as_ref()?;
+    search::suggest(idx, fields, &query).ok().flatten()
+}
+
+#[tauri::command]
+fn get_synonyms() -> Vec<Vec<String>> {
+    synonyms::groups()
+}
+
+#[tauri::command]
 fn search_vault(state: State<Arc<AppState>>, query: String, family: Option<String>) -> Result<Vec<SearchResult>, String> {
     let allowed = family_filter(&state, family);
     let guard = state.tantivy.lock_recover();
@@ -1291,6 +1318,8 @@ pub fn run() {
             set_vault_path,
             reindex_now,
             search_vault,
+            suggest_query,
+            get_synonyms,
             recent_wikis,
             get_families,
             resolve_wikilink,
@@ -1328,6 +1357,7 @@ pub fn run() {
             set_transcript_category,
             get_audit_status,
             audit_count,
+            log_search_miss,
             get_raw_count,
             get_cleanup_age,
             get_inbox_count,

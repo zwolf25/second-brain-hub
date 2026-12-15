@@ -2,6 +2,15 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.26.0
+- **Why:** task `isbh1`. Search was exact/fuzzy only: no match while typing, no synonyms, long wikis ranked as one blob, plurals needed fuzzy. Stayed on tantivy; Meilisearch would need a second daemon and break the zero-install app.
+- **Index (`index.rs`):** one doc per `## ` section (new stored `section`, `sec_no`); `title`/`topics`/`body` use an English stemming tokenizer (`en_stem`, registered on create and open). Index is rebuilt every launch, so no migration.
+- **Search (`search.rs`):** last-word prefix (`RegexQuery`), synonym expansion (`synonyms.rs`, `default-synonyms.json`, optional `_status/search-synonyms.json`), recency x1.08 within 90 days, collapse by file with `section`/`also_in`, `suggest` ("did you mean"). `recent()` reads section 0 only.
+- **Commands (`lib.rs`):** `suggest_query`, `get_synonyms`, `log_search_miss` (appends to `logs/retrieval-gaps.md` if present, else `search-missed.md` in the config dir).
+- **UI (`main.js`, `lib.js`, `styles.css`):** section line, "Did you mean", "Search missed something?" row; `synonymAlts` used by Skills search and `planSearch`.
+- **Checked:** `cargo test` 109 pass (new: prefix, synonym, section collapse, stemming, did-you-mean, 12-query regression set); `npm test` 41 pass; clippy `-D warnings` clean; real-vault rebuild 272 section docs in 659 ms.
+- **Not verified:** any of it in the running app (typing feel, Filter drawer and family filter with sections, Map search, dark mode of the new rows); Windows; ranking on real queries (the regression set is a synthetic fixture); the 8% recency boost against an exact title match; the viewer cannot jump to a heading. Incremental indexing skipped (watcher gives no paths; rebuild is under a second). Semantic search not built (F-29).
+
 ## 0.25.3
 - **Why:** follow-up to 0.25.2 for the Spotlight-launch report. The `mcp` package needs Python 3.10+, the macOS system `python3` is 3.9, and the "Server responds" check ran the Hub's own `python3` rather than what Claude Code runs, so a working connector could still show "not connected".
 - **Setup (`todos_setup.rs`):** `found_python` looks for Python 3.10+ in `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, then PATH (each candidate is run to check its version); the `claude mcp add` command and the check use it. The handshake runs the registered `aiwork` command when it points at the Hub DB (`connector_command`). The missing-package hint is `pip install "mcp<2"`. Tests: `handshake_uses_the_registered_command`, `python_older_than_310_is_rejected`.
