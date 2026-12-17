@@ -1021,13 +1021,13 @@ async fn todos_setup_check(app: tauri::AppHandle) -> Result<todos_setup::Check, 
 }
 
 #[tauri::command]
-async fn todos_setup_run(app: tauri::AppHandle) -> Result<String, String> {
+async fn todos_setup_run(app: tauri::AppHandle, replace: Option<bool>) -> Result<String, String> {
     use tauri::path::BaseDirectory;
     let dir = app.path().app_data_dir().map_err(|e| e.to_string())?;
     let db = todos::resolve_db(&dir);
     let mut bundled = app.path().resolve("aiwork", BaseDirectory::Resource).map_err(|e| e.to_string())?;
     if !bundled.join("mcp_server.py").exists() { bundled = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("aiwork"); } // dev runs
-    tauri::async_runtime::spawn_blocking(move || todos_setup::install(&dir, &bundled, &db)).await.map_err(|e| e.to_string())?
+    tauri::async_runtime::spawn_blocking(move || todos_setup::install(&dir, &bundled, &db, replace.unwrap_or(false))).await.map_err(|e| e.to_string())?
 }
 
 /// Fires due reminders as OS notifications. Skipped on the shared aiwork file, where Telegram delivers them,

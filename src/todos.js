@@ -35,12 +35,12 @@ function renderSetup() {
   const hs = conn.handshake;
   slot.innerHTML = `<div class="td-setupcard"><h3>${ready ? "Claude is connected to Todos" : "Connect Claude to Todos"}</h3>
     <p>Your list works without this. Connecting lets Claude park work into it and open a todo with /todos.</p>
-    <ul>${li(conn.python, "Python 3.10 or newer found")}${li(conn.connector, "Connector “aiwork” in Claude Code")}
+    <ul>${li(conn.python, conn.python ? "Python 3.10 or newer found" : "No Python 3.10 or newer found (looked in the usual install folders and uv). Install one, e.g. <code>uv python install 3.12</code>, then press Check connection")}${li(conn.connector, "Connector “aiwork” in Claude Code")}
     ${hs === null ? li(false, "Server not installed yet") : li(hs === "", hs === "" ? "Server responds" : `Server check: ${escapeHtml(hs)}`)}
     ${li(conn.skill, "/todos skill installed (Second Brain skills plugin)")}</ul>
-    ${conn.conflict ? `<p class="td-warn">Another “aiwork” connector is already set up in Claude Code (${escapeHtml(conn.conflict)}). Setup will not replace it. If it is yours, it already works with the shared list; otherwise remove it first with <code>claude mcp remove --scope user aiwork</code>.</p>` : ""}
+    ${conn.conflict ? `<p class="td-warn">Another “aiwork” connector is already set up in Claude Code (${escapeHtml(conn.conflict)}). Setup will not replace it on its own. If it is yours and works, leave it. If it is broken, press Replace to swap in the Hub’s copy.</p>` : ""}
     ${ready ? "" : `<code>${escapeHtml(conn.command)}</code>`}
-    <div class="td-foot">${ready ? "" : `${conn.conflict ? "" : '<button type="button" class="topbar-btn" data-setup="run">Set up for me…</button>'}<button type="button" class="topbar-btn" data-setup="copy">Copy command</button>`}<button type="button" class="topbar-btn" data-setup="check">${checking ? "Checking…" : "Check connection"}</button></div>
+    <div class="td-foot">${ready ? "" : `${conn.conflict ? '<button type="button" class="topbar-btn" data-setup="replace">Replace it…</button>' : '<button type="button" class="topbar-btn" data-setup="run">Set up for me…</button>'}<button type="button" class="topbar-btn" data-setup="copy">Copy command</button>${conn.python ? "" : '<button type="button" class="topbar-btn" data-setup="python">Have Claude install Python…</button>'}`}<button type="button" class="topbar-btn" data-setup="check">${checking ? "Checking…" : "Check connection"}</button></div>
     <p class="td-hint">After setup, restart Claude Code: the Hub cannot see a running session.${conn.skill ? "" : " Update the Second Brain skills plugin for /todos."}</p></div>`;
 }
 
@@ -50,15 +50,26 @@ function setupPage(on) {
   if (on) check();
 }
 
+// No sudo or admin anywhere: Claude Code cannot type a password or accept a UAC prompt. uv installs in the user's folder; Homebrew
+// (Mac) or winget --scope user (Windows) only when already there.
+const WIN = /Windows/i.test(navigator.userAgent);
+const PYTHON_PROMPT = (WIN
+  ? "Install Python 3.12 and the pip package `mcp<2` for me on Windows, without admin rights (you cannot accept a UAC prompt). Prefer `winget install --id Python.Python.3.12 --scope user`; if winget is missing or needs admin, install uv in PowerShell with `irm https://astral.sh/uv/install.ps1 | iex` and run `uv python install 3.12`. "
+  : "Install Python 3.12 and the pip package `mcp<2` for me, without sudo (you cannot enter my password). If `brew` is already installed, run `brew install python@3.12`; otherwise install uv with `curl -LsSf https://astral.sh/uv/install.sh | sh` and run `uv python install 3.12`. ")
+  + "Then install `mcp<2` into that Python (`<python> -m pip install \"mcp<2\"`, or `uv pip install --python <python> \"mcp<2\"`), and check `<python> -c \"import mcp\"` works. Tell me when done: I will press Check connection in the Second Brain Hub.";
+
 async function setupAction(a) {
   if (a === "open") return setupPage(true);
   if (a === "back") return setupPage(false);
   if (a === "dismiss") { bannerOff = true; return renderSetup(); }
   if (a === "check") return check();
+  if (a === "python") return api.openClaude(PYTHON_PROMPT);
   if (a === "copy") { await navigator.clipboard.writeText(conn.command).catch(() => {}); return api.toast("Command copied"); }
   // Native dialog: window.confirm() in this webview returns a Promise (always truthy), so it never actually asks.
-  if (!(await api.confirm(`This copies the Todos server to the Hub's data folder and runs:\n\n${conn.command}\n\nContinue?`, { title: "Set up Claude for Todos", okLabel: "Set up", cancelLabel: "Cancel" }))) return;
-  try { await api.invoke("todos_setup_run"); api.toast("Connected. Restart Claude Code to load it."); }
+  const replace = a === "replace";
+  const msg = replace ? `This removes the existing “aiwork” connector (${conn.conflict}) and runs:\n\n${conn.command}\n\nContinue?` : `This copies the Todos server to the Hub's data folder and runs:\n\n${conn.command}\n\nContinue?`;
+  if (!(await api.confirm(msg, { title: "Set up Claude for Todos", okLabel: replace ? "Replace" : "Set up", cancelLabel: "Cancel" }))) return;
+  try { await api.invoke("todos_setup_run", { replace }); api.toast("Connected. Restart Claude Code to load it."); }
   catch (e) { api.notifyError(`Setup failed:\n${e}`); }
   check();
 }

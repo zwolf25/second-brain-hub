@@ -26,16 +26,42 @@ pub struct Check {
 /// The `mcp` package needs Python 3.10+, and the system `python3` on a Mac is older, so look for a newer one in the
 /// usual install spots (a Spotlight launch has a short PATH). `None` when no 3.10+ is found.
 fn found_python() -> Option<String> {
-    static PY: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
-    PY.get_or_init(|| python_candidates(home().as_deref()).into_iter().find(|c| python_is_310(c))).clone()
+    // Only a hit is cached: a miss is retried, so installing Python then pressing "Check connection" works without a restart.
+    static PY: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+    let mut cached = PY.lock().unwrap_or_else(|e| e.into_inner());
+    if cached.is_none() { *cached = python_candidates(home().as_deref()).into_iter().find(|c| python_is_310(c)); }
+    cached.clone()
 }
 
 fn python_candidates(home: Option<&Path>) -> Vec<String> {
-    if cfg!(windows) { return vec!["python".into()] }
+    if cfg!(windows) {
+        // shortcut: no `py -3` launcher lookup; the python.org installer's per-user folder and uv's folder cover the usual installs.
+        let mut v = uv_pythons(home);
+        let root = std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("Programs/Python"));
+        let mut org: Vec<String> = root.into_iter().flat_map(|r| std::fs::read_dir(r).into_iter().flatten().flatten())
+            .map(|e| e.path().join("python.exe")).filter(|p| p.is_file()).map(|p| p.display().to_string()).collect();
+        org.sort_by(|a, b| b.cmp(a));
+        v.extend(org);
+        v.push("python".into());
+        return v;
+    }
     let names = ["python3.13", "python3.12", "python3.11", "python3.10", "python3"];
     let dirs: Vec<PathBuf> = home.map(|h| h.join(".local/bin")).into_iter().chain(["/opt/homebrew/bin", "/usr/local/bin"].map(PathBuf::from)).collect();
     let mut v: Vec<String> = dirs.iter().flat_map(|d| names.iter().map(move |n| d.join(n))).filter(|p| p.is_file()).map(|p| p.display().to_string()).collect();
+    v.extend(uv_pythons(home));
     v.extend(names.iter().map(|n| n.to_string()));
+    v
+}
+
+/// Pythons that `uv python install` put under `~/.local/share/uv/python/<build>/bin/python3` (Windows:
+/// `%APPDATA%\uv\python\<build>\python.exe`), newest build first.
+fn uv_pythons(home: Option<&Path>) -> Vec<String> {
+    let (root, exe) = if cfg!(windows) { (std::env::var_os("APPDATA").map(|a| PathBuf::from(a).join("uv/python")), "python.exe") }
+        else { (home.map(|h| h.join(".local/share/uv/python")), "bin/python3") };
+    let Some(root) = root else { return vec![] };
+    let mut v: Vec<String> = std::fs::read_dir(root).into_iter().flatten().flatten()
+        .map(|e| e.path().join(exe)).filter(|p| p.is_file()).map(|p| p.display().to_string()).collect();
+    v.sort_by(|a, b| b.cmp(a));
     v
 }
 
@@ -159,10 +185,14 @@ pub fn check(app_data: &Path, db: &Path) -> Check {
 }
 
 /// Copies the bundled server files to a stable path, then registers them with Claude Code (replacing any `aiwork` entry).
-pub fn install(app_data: &Path, bundled: &Path, db: &Path) -> Result<String, String> {
+/// `replace` is the user's explicit OK (a confirm dialog naming the entry) to overwrite a foreign `aiwork` connector.
+pub fn install(app_data: &Path, bundled: &Path, db: &Path, replace: bool) -> Result<String, String> {
     let dir = server_dir(app_data);
-    if let Some(c) = claude_json().and_then(|s| foreign_entry(&s, &dir)) {
-        return Err(format!("An `aiwork` connector already exists ({c}). Setup will not replace it. To use the Hub's copy instead, run `claude mcp remove --scope user aiwork` yourself, then set up again."));
+    if found_python().is_none() {
+        return Err("No Python 3.10 or newer was found, so the connector would not start. Install one (for example `uv python install 3.12`, `brew install python` or `winget install Python.Python.3.12`), then press Check connection and set up again.".into());
+    }
+    if let Some(c) = claude_json().and_then(|s| foreign_entry(&s, &dir)).filter(|_| !replace) {
+        return Err(format!("An `aiwork` connector already exists ({c}). Setup will not replace it unless you choose Replace."));
     }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     for f in FILES { std::fs::copy(bundled.join(f), dir.join(f)).map_err(|e| format!("copy {f}: {e}"))?; }
@@ -198,6 +228,19 @@ mod tests {
     fn python_older_than_310_is_rejected() {
         assert!(!python_is_310("/definitely/not/python"));
         if let Some(p) = found_python() { assert!(python_is_310(&p)); }
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn uv_managed_python_is_a_candidate() {
+        let h = std::env::temp_dir().join(format!("sb-uv-test-{}", std::process::id()));
+        let bin = h.join(".local/share/uv/python/cpython-3.12.1-macos/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        std::fs::write(bin.join("python3"), "").unwrap();
+        assert_eq!(uv_pythons(Some(&h)), vec![bin.join("python3").display().to_string()]);
+        assert!(python_candidates(Some(&h)).contains(&bin.join("python3").display().to_string()));
+        std::fs::remove_dir_all(&h).unwrap();
+        assert!(uv_pythons(Some(&h)).is_empty());
     }
 
     #[test]

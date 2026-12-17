@@ -1,1 +1,1 @@
-Search now matches as you type, understands plurals and abbreviations like WO and FM, shows which section of a wiki matched, and suggests a fix for typos. A new "Search missed something?" link records searches that should have found something.
+Todos setup now finds Python installed with uv (Mac and Windows) and no longer needs a Hub restart after you install Python. If no Python 3.10+ is found, a "Have Claude install Python" button hands the job to Claude Code, and an existing broken "aiwork" connector can be replaced from the setup page.

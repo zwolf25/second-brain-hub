@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.26.1
+- **Why:** collaborator suggestion (Kaycie Kaeding, 2026-12-16). On a Mac with only uv-managed Python, the Todos banner stayed red for an hour: Python lookup missed uv, a miss was cached until Cmd+Q, setup would not replace an existing `aiwork` connector, and nothing said why the Python line was red. Claude Code cannot enter a sudo password, so the install helper avoids sudo and admin.
+- **Setup (`todos_setup.rs`):** `uv_pythons` adds `~/.local/share/uv/python/*/bin/python3` (Windows: `%APPDATA%\uv\python\*\python.exe`, plus `%LOCALAPPDATA%\Programs\Python\Python3*`). `found_python` caches only a hit (was `OnceLock`, so a miss stuck until restart). `install(.., replace)` refuses when no Python 3.10+ is found instead of registering bare `python3`, and replaces a foreign `aiwork` entry only when `replace` is true. `todos_setup_run` takes `replace`. New test `uv_managed_python_is_a_candidate` (non-Windows).
+- **UI (`todos.js`):** the Python line says what was searched; "Replace it…" (confirm dialog names the entry) when a foreign connector exists; "Have Claude install Python…" opens Claude Code with a no-sudo prompt (Homebrew only if present, else uv; Windows: `winget --scope user`, else uv).
+- **Checked:** `cargo test todos_setup` 7 pass; `npm test` 48 pass; clippy `-D warnings` clean.
+- **Not verified:** any of it in the running app; Windows entirely (detection, winget/uv prompt); the install prompt end to end (`mcp` into a uv Python may hit "externally managed"); Replace against a real foreign connector. No `py -3` lookup. Registering via `uv run --with "mcp<2"` skipped. A bundled Python runtime (zero-install) is BACKLOG F-28.
+
 ## 0.26.0
 - **Why:** task `isbh1`. Search was exact/fuzzy only: no match while typing, no synonyms, long wikis ranked as one blob, plurals needed fuzzy. Stayed on tantivy; Meilisearch would need a second daemon and break the zero-install app.
 - **Index (`index.rs`):** one doc per `## ` section (new stored `section`, `sec_no`); `title`/`topics`/`body` use an English stemming tokenizer (`en_stem`, registered on create and open). Index is rebuilt every launch, so no migration.
