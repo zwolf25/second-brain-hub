@@ -78,7 +78,6 @@ async function runFix(a, btn) {
 export async function refreshDoctor() {
   if (running) return;
   running = true;
-  document.querySelector("#doctor-again").disabled = true;
   document.querySelector("#doctor-checked").textContent = "Checking…";
   try {
     report = await invoke("run_doctor");
@@ -87,7 +86,6 @@ export async function refreshDoctor() {
     toast(`Doctor couldn't run: ${e}`, { error: true });
   } finally {
     running = false;
-    document.querySelector("#doctor-again").disabled = false;
   }
 }
 
@@ -104,7 +102,6 @@ export function initDoctor(deps) {
   const share = document.querySelector("#doctor-share-toggle");
   invoke("get_doctor_share").then((on) => (share.checked = on));
   share.addEventListener("change", () => invoke("set_doctor_share", { on: share.checked }).catch((e) => { share.checked = !share.checked; toast(`${e}`, { error: true }); }));
-  document.querySelector("#doctor-again").addEventListener("click", refreshDoctor);
   document.querySelector("#doctor-claude").addEventListener("click", () => openClaude("/second-brain-skills:second-brain-doctor"));
   document.querySelector("#doctor-copy").addEventListener("click", async () => {
     try {

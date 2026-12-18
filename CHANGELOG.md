@@ -2,6 +2,12 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## Unreleased
+- **UI (part of TD-35):** status dots and card edges (`.od-*`, `.pl-dot`, `.td-dot.s-done`, two error borders) now use new `--dot-ok`/`--dot-bad` tokens; six near-duplicate greens/reds collapse to two. Not rendered or checked in dark mode. TD-36 to TD-38 stay deferred: control, button and modal unification is a visual redesign that needs click-through, which I can't do.
+- **Hourly Doctor re-check:** `main.js` re-runs the Doctor every hour (same cadence as the pipeline preload), so the menu dot no longer goes stale between launches.
+- **Doctor refresh:** the header Refresh button re-runs the Doctor when the Doctor page is open; the page's "Check again" button is removed. Findings that told people to press Check again now say Refresh.
+- **RTK is required:** Doctor `tools` check moves from info to yellow (`doctor.rs` KEYS, group Claude setup, label "RTK installed and wired"). `doctor-scan.py` flags a missing hook, a missing `rtk` binary and a missing `rg` as Needs-action with install steps, and now also looks in `/opt/homebrew/bin`, `/usr/local/bin` and `~/.local/bin` (a Finder-launched Hub has PATH `/usr/bin:/bin`, which gave a false "ripgrep not installed"). Vault docs updated: ONBOARDING 3e and steps 4(d)/6a, ARCHITECTURE §4b, doctor SKILL check 7, `tools/rtk/README.md`.
+
 ## 0.27.0
 - **Why:** tasks `sbhe2` (Doctor page, mockup variant C) and `harv1` (auto rules v2), released together. Setup problems were found by asking Zac; auto rules could only act on a category, one action each, and their effort was not measured.
 - **Doctor (`doctor.rs`, `doctor.js`, `lib.rs::doctor_check`):** see ARCHITECTURE §6 Doctor page. `doctor-scan.py` gained `schema:1`, per-item `findings` wording, and the `inbox`, `windows`, `tools`, `conflicts` checks; `second-brain-skills` 1.0.212.

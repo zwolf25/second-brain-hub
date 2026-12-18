@@ -81,7 +81,7 @@ const KEYS: [(&str, &str, &str, &str); 11] = [
     ("vault_folders", "Vault", "Vault folders present", "red"),
     ("inbox", "Claude setup", "Inbox profile set up", "yellow"),
     ("windows", "Claude setup", "Windows setup (unverified)", "yellow"),
-    ("tools", "Optional", "Optional tools", "info"),
+    ("tools", "Claude setup", "RTK installed and wired", "yellow"),
     ("conflicts", "Vault", "No OneDrive conflict copies", "info"),
 ];
 
@@ -99,12 +99,12 @@ pub fn evaluate(outcome: Outcome, mut native: Vec<Finding>, native_checks: Vec<C
     match outcome {
         Outcome::NoPython => findings.push(f("no_python", "Doctor", "yellow", "Doctor checks need Python 3",
             "The vault scan is a Python script. The Hub's own checks below still ran.",
-            &["Install Python 3 from python.org (on Windows tick \"Add python.exe to PATH\").", "Press Check again.", RUN_DOCTOR])),
+            &["Install Python 3 from python.org (on Windows tick \"Add python.exe to PATH\").", "Press Refresh at the top.", RUN_DOCTOR])),
         Outcome::NoScript => findings.push(f("no_script", "Doctor", "red", "Doctor script not found in the shared vault",
             "skills-repo/scripts/doctor-scan.py is missing, so the vault may not be synced yet.",
-            &["Check OneDrive is syncing the Second Brain folder.", "Press Check again.", RUN_DOCTOR])),
+            &["Check OneDrive is syncing the Second Brain folder.", "Press Refresh at the top.", RUN_DOCTOR])),
         Outcome::Failed(why) => findings.push(f("scan_failed", "Doctor", "red", "Doctor scan failed", &why,
-            &["Press Check again.", "If it keeps failing, use Copy details and send them to Zac."])),
+            &["Press Refresh at the top.", "If it keeps failing, use Copy details and send them to Zac."])),
         Outcome::Ok(text) => match serde_json::from_str::<Value>(&text) {
             Ok(Value::Object(map)) => {
                 if map.get("schema").and_then(Value::as_i64).unwrap_or(0) != SCRIPT_SCHEMA {
@@ -135,7 +135,7 @@ pub fn evaluate(outcome: Outcome, mut native: Vec<Finding>, native_checks: Vec<C
                     checks.push(Check { group: group.into(), label: label.into(), state: if items.is_empty() { "g" } else if sev == "info" { "i" } else if sev == "red" { "r" } else { "y" } });
                 }
             }
-            _ => findings.push(f("scan_failed", "Doctor", "red", "Doctor scan failed", "The script's output could not be read.", &["Press Check again."])),
+            _ => findings.push(f("scan_failed", "Doctor", "red", "Doctor scan failed", "The script's output could not be read.", &["Press Refresh at the top."])),
         },
     }
     for x in findings.iter_mut().filter(|x| x.id.starts_with("plugins:")) {

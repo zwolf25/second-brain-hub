@@ -1,4 +1,4 @@
-import { initDoctor, showDoctorView, doctorWorst } from "./doctor.js";
+import { initDoctor, showDoctorView, doctorWorst, refreshDoctor } from "./doctor.js";
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
 import { initTodos, showTodosView, refreshTodos } from "./todos.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
@@ -2183,6 +2183,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   const preloadPipeline = () => invoke("get_pipeline").then((d) => { plData = d; renderPipelineBadge(); }).catch(() => {});
   preloadPipeline();
   setInterval(preloadPipeline, 60 * 60 * 1000);
+  setInterval(refreshDoctor, 60 * 60 * 1000); // keeps the menu dot current in a long-running Hub; no-op while a check is running
 
   listen("todos-updated", refreshTodos);
   listen("index-status", (event) => {
@@ -2217,6 +2218,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     else preloadPipeline(); // and the sidebar badge, which otherwise waits for the hourly reload
     trackRefresh(refreshSubscribers(!subscribersView.classList.contains("hidden")));
     if (!document.querySelector("#onedrive-view").classList.contains("hidden")) trackRefresh(refreshOneDrive({ manual: true })); // and re-checks OneDrive
+    if (!document.querySelector("#doctor-view").classList.contains("hidden")) trackRefresh(Promise.resolve(refreshDoctor())); // header Refresh re-runs the Doctor
     trackRefresh(invoke("refresh_plugin_drift").then(renderSkillsBadge));
     trackRefresh(renderLinkHealth()); // reads the wikis folder directly, so it also updates the tab's count badge
   });
