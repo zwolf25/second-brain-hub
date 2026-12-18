@@ -1,1 +1,1 @@
-In Transcripts, "Skip Auto VoC" and "Queue for Auto VoC" now appear only on transcripts that one of your VoC auto rules covers (or that you already skipped), instead of on every row. Badge, toast, tooltip and status-dot colors now come from one shared set, and the grey count badge is easier to read.
+Doctor cards no longer repeat a step right above the button that does the same thing, and the page gets a more consistent look (shadows, text sizes, checkbox labels). Apple Silicon builds now use a steadier build machine.

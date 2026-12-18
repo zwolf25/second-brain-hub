@@ -149,8 +149,21 @@ pub fn evaluate(outcome: Outcome, mut native: Vec<Finding>, native_checks: Vec<C
     }
     findings.append(&mut native);
     checks.extend(native_checks);
+    dedupe_steps(&mut findings);
     let worst = if findings.iter().any(|x| x.severity == "red") { "red" } else if findings.iter().any(|x| x.severity == "yellow") { "yellow" } else { "ok" };
     Report { worst, findings, checks, platform: if cfg!(windows) { "windows" } else if cfg!(target_os = "macos") { "macos" } else { "other" }, checked_at: now }
+}
+
+/// A step that only says "press <button>" repeats a button the card already shows. Drop it. The shared "Run full doctor"
+/// step also becomes that button, so cards without another fix get it too. A card left with no steps shows no "What to do".
+fn dedupe_steps(findings: &mut [Finding]) {
+    for x in findings.iter_mut() {
+        if x.steps.iter().any(|t| t == RUN_DOCTOR) && !x.actions.iter().any(|a| a.kind == "claude") {
+            x.actions.push(Action { kind: "claude", label: "Run full doctor in Claude".into(), arg: "/second-brain-skills:second-brain-doctor".into() });
+        }
+        let labels: Vec<String> = x.actions.iter().map(|a| format!("Press {}.", a.label)).collect();
+        x.steps.retain(|t| !labels.contains(t) && t != RUN_DOCTOR);
+    }
 }
 
 /// Runs the script with a timeout and no console flash on Windows. Callers run this off the main thread.
@@ -205,6 +218,20 @@ mod tests {
         assert_eq!(r.findings.len(), 1);
         assert_eq!(r.findings[0].actions[0].arg, "Update these Second Brain plugins: a, b");
         assert_eq!(r.findings[0].actions[1].arg, "skills");
+    }
+
+    #[test]
+    fn steps_that_repeat_a_button_are_dropped() {
+        let mut v = vec![
+            f("a", "g", "yellow", "t", "d", &[RUN_DOCTOR]),
+            f("b", "g", "yellow", "t", "d", &["Do this.", RUN_DOCTOR]),
+            f("c", "g", "yellow", "t", "d", &["Press Rebuild index."]),
+        ];
+        v[2].actions = vec![Action { kind: "reindex", label: "Rebuild index".into(), arg: String::new() }];
+        dedupe_steps(&mut v);
+        assert!(v[0].steps.is_empty() && v[0].actions[0].label == "Run full doctor in Claude");
+        assert_eq!(v[1].steps, vec!["Do this."]);
+        assert!(v[2].steps.is_empty() && v[2].actions.len() == 1);
     }
 
     #[test]

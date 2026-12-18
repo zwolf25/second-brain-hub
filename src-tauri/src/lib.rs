@@ -915,7 +915,7 @@ fn doctor_check(app: &AppHandle) -> doctor::Report {
         (check, (!ok).then(|| Finding { id: id.into(), group: "Hub".into(), severity: sev, title: title.into(), detail: detail.into(), steps: steps.iter().map(|s| s.to_string()).collect(), actions: vec![] }))
     };
     let (c, f) = mark(vault.as_deref().is_some_and(|v| v.is_dir()), "Vault path reachable", "red", "vault_path", "The Hub can't reach your vault folder",
-        "The vault path in Settings does not exist on this computer.", &["Open Settings and choose the vault folder again.", "If it is missing, check OneDrive is syncing."]); checks.push(c);
+        "The vault path in Settings does not exist on this computer.", &["Choose the vault folder again.", "If it is missing, check OneDrive is syncing."]); checks.push(c);
     native.extend(f.map(|mut x| { x.actions = vec![doctor::Action { kind: "page", label: "Open Settings".into(), arg: "onboarding".into() }]; x }));
     let od = onedrive::probe(vault.as_deref(), inbox.as_deref());
     checks.push(Check { group: "Hub".into(), label: "OneDrive healthy".into(), state: match od.worst { "ok" => "g", "red" => "r", _ => "y" } });
