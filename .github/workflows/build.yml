@@ -28,7 +28,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: macos-latest
+          # Pinned, not macos-latest: the macos-latest arm64 pool left jobs unassigned and cancelled after ~15 min on 0.27.0, 0.27.1 and 0.27.3.
+          - platform: macos-15
             target: aarch64-apple-darwin
           # Intel Macs: no known user yet, built so the first one can still install and auto-update. Own runner pool: 0.27.0 and 0.27.1 first runs left both macos-latest (arm64) jobs unassigned and cancelled after ~15 min.
           - platform: macos-15-intel
