@@ -319,6 +319,13 @@ const bulkCatSelect = document.querySelector("#transcripts-bulk-cat");
 const categoryOptions = (current) =>
   transcriptCategories.map((c) => `<option${c === current ? " selected" : ""}>${escapeHtml(c)}</option>`).join("");
 
+// True when an enabled VoC auto rule's scope (category or series; timing ignored) covers this row, so Skip/Queue Auto VoC means something.
+const vocRuleCovers = (r) => autoRules.some((x) => {
+  if (!x.enabled || !x.actions?.includes("voc")) return false;
+  const listed = x.scope === "series" ? x.series?.includes(r.series_key) : x.categories?.includes(r.category);
+  return x.mode === "exclude" ? !listed : !!listed;
+});
+
 function renderSelectionBar() {
   const n = selectedTranscripts.size;
   document.querySelector("#transcripts-voc-sel").classList.toggle("hidden", !transcriptRows.some((r) => selectedTranscripts.has(r.vtt)));
@@ -608,7 +615,7 @@ transcriptsList.addEventListener("click", (e) => {
     items.push(["move", "Move…"], ["logit", "Add to Second Brain"]);
     items.push(["voc", "Process VoC"]);
     // Skip/Queue only mean something once an automatic VoC rule is on.
-    if (autoRules.some((x) => x.enabled && x.actions?.includes("voc"))) items.push(r.voc_skip ? ["vocallow", "Queue for Auto VoC"] : ["vocskip", "Skip Auto VoC"]);
+    if (r.voc_skip || (!r.voc_ingested && vocRuleCovers(r))) items.push(r.voc_skip ? ["vocallow", "Queue for Auto VoC"] : ["vocskip", "Skip Auto VoC"]);
     items.push(r.hidden ? ["unhide", "Unhide"] : ["hide", "Hide"]);
   }
   rowMenu.innerHTML = items.map(([act, label]) => `<button role="menuitem" data-act="${act}">${label}</button>`).join("");

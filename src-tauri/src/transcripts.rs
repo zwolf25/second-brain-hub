@@ -1255,6 +1255,8 @@ pub struct Row {
     pub moved_by: Option<String>,
     pub voc_ingested: bool,
     pub voc_skip: bool,
+    /// `title_norm`, the key a series rule lists, so the UI can tell whether a rule's scope covers this row.
+    pub series_key: String,
     pub header: Option<Header>,
 }
 
@@ -1287,6 +1289,7 @@ pub fn rows(out: &Path) -> Vec<Row> {
                 moved_by: e.moved_by.clone(),
                 voc_ingested: e.voc_ingested,
                 voc_skip: e.voc_skip,
+                series_key: title_norm(&e.title),
                 header: e.header.clone(),
             }
         })
