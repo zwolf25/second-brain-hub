@@ -30,8 +30,8 @@ jobs:
         include:
           - platform: macos-latest
             target: aarch64-apple-darwin
-          # Intel Macs: no known user yet, built so the first one can still install and auto-update.
-          - platform: macos-latest
+          # Intel Macs: no known user yet, built so the first one can still install and auto-update. Own runner pool: 0.27.0 and 0.27.1 first runs left both macos-latest (arm64) jobs unassigned and cancelled after ~15 min.
+          - platform: macos-15-intel
             target: x86_64-apple-darwin
           - platform: windows-latest
             target: ""

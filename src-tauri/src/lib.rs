@@ -720,12 +720,6 @@ fn set_voc_consent(state: State<Arc<AppState>>, on: bool) -> Result<(), String> 
     config::save(&state.config_dir, &cfg).map_err(|e| e.to_string())
 }
 
-/// The one category whose transcripts offer VoC actions.
-#[tauri::command]
-fn get_voc_category(state: State<Arc<AppState>>) -> String {
-    load_rules(&state).voc_category
-}
-
 #[tauri::command]
 fn mark_transcripts_voc(state: State<Arc<AppState>>, vtts: Vec<String>) -> Result<(), String> {
     let _guard = state.transcripts_scan.lock_recover();
@@ -933,9 +927,11 @@ fn doctor_check(app: &AppHandle) -> doctor::Report {
     native.extend(f.map(|mut x| { x.actions = vec![doctor::Action { kind: "reindex", label: "Rebuild index".into(), arg: String::new() }]; x }));
     // Todos are optional, so a missing setup is info (never turns the page yellow).
     if let Ok(dir) = app.path().app_data_dir() {
-        let t = todos_setup::check(&dir, &todos::resolve_db(&dir));
-        checks.push(Check { group: "Hub".into(), label: "Todos connected to Claude".into(), state: if t.ok { "g" } else { "y" } });
-        if !t.ok { native.push(Finding { id: "todos".into(), group: "Hub".into(), severity: "info", title: "Todos are not connected to Claude".into(),
+        let db = todos::resolve_db(&dir);
+        // Same rule as the Todos page: on the shared aiwork file the skill and MCP connector are already set up outside the Hub.
+        let ok = todos::is_shared_db(&db) || todos_setup::check(&dir, &db).ok;
+        checks.push(Check { group: "Hub".into(), label: "Todos connected to Claude".into(), state: if ok { "g" } else { "y" } });
+        if !ok { native.push(Finding { id: "todos".into(), group: "Hub".into(), severity: "info", title: "Todos are not connected to Claude".into(),
             detail: "The Todos list works, but Claude can't read or add to it yet.".into(), steps: vec!["Press Set up Todos.".into()],
             actions: vec![doctor::Action { kind: "todos_setup", label: "Set up Todos".into(), arg: String::new() }, doctor::Action { kind: "page", label: "Open Todos".into(), arg: "todos".into() }] }); }
     }
@@ -1452,7 +1448,6 @@ pub fn run() {
             get_voc_ready,
             dismiss_raw_stub_offer,
             get_transcript_categories,
-            get_voc_category,
             set_voc_consent,
             mark_transcripts_voc,
             set_transcripts_voc_skip,

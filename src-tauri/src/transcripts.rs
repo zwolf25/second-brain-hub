@@ -1178,10 +1178,10 @@ pub fn auto_create_todos(out: &Path, rules: &[crate::config::AutoRule], mut crea
     Ok(report)
 }
 
-/// VoC runs only on rows the categorizer filed under a rule's categories, never `Other`, and never ones the user
+/// VoC runs on rows matching a rule's scope (any category or series, `Other` included), never ones the user
 /// skipped or already sent. Hidden/logged state is irrelevant: VoC and log-it are independent.
 fn voc_eligible(rule: &crate::config::AutoRule, e: &Entry, today: u64) -> bool {
-    !e.voc_ingested && !e.voc_skip && e.category != "Other" && in_scope(rule, e, today, "voc")
+    !e.voc_ingested && !e.voc_skip && in_scope(rule, e, today, "voc")
 }
 
 /// Writes `voc-queue.json`, same shape as the log-it queue plus the per-run cap the skill must honor.
@@ -1694,7 +1694,7 @@ mod tests {
     }
 
     #[test]
-    fn voc_queue_skips_other_skipped_and_ingested() {
+    fn voc_queue_skips_skipped_and_ingested() {
         let d = std::env::temp_dir().join(format!("tr-vocq-{}", std::process::id()));
         let (src, out, bridge) = (d.join("src"), d.join("out"), d.join("bridge"));
         std::fs::create_dir_all(&src).unwrap();
@@ -1709,7 +1709,6 @@ mod tests {
         let n0 = write_voc_queue(&out, &rules, &bridge).unwrap();
         let q: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(bridge.join("voc-queue.json")).unwrap()).unwrap();
         assert_eq!(q["max_per_run"], VOC_MAX_PER_RUN);
-        assert!(q["items"].as_array().unwrap().iter().all(|i| i["category"] != "Other"));
         set_voc_skip(&out, &[names[0].to_string()], true).unwrap();
         mark_voc(&out, &[names[1].to_string()]).unwrap();
         assert!(write_voc_queue(&out, &rules, &bridge).unwrap() < n0, "skipped and ingested rows drop out");
