@@ -74,6 +74,31 @@ pub struct Status {
     pub events_file: Option<String>,
 }
 
+/// Local file `doctor_check` writes: worst severity plus finding codes (check keys), never paths or names.
+pub const DOCTOR_STATUS: &str = "doctor-status.json";
+
+/// Opt-out marker, same pattern as the usage hook's `second-brain-usage-optout`. Absent = share (default on).
+fn doctor_share_path() -> Option<PathBuf> {
+    crate::config::dirs_home().map(|h| h.join(".claude/second-brain-doctor-share-optout"))
+}
+
+pub fn doctor_share_off() -> bool {
+    doctor_share_path().is_some_and(|p| p.exists())
+}
+
+pub fn set_doctor_share(on: bool) -> Result<()> {
+    let p = doctor_share_path().context("no home folder")?;
+    if on {
+        if p.exists() {
+            std::fs::remove_file(&p)?;
+        }
+    } else {
+        std::fs::create_dir_all(p.parent().context("no parent")?)?;
+        std::fs::write(&p, "")?;
+    }
+    Ok(())
+}
+
 /// An idle heartbeat is rewritten only this often. Must stay under the dashboard's 48 h stale-scan limit.
 const HEARTBEAT_REFRESH_SECS: u64 = 24 * 3600;
 
@@ -164,6 +189,7 @@ impl Audit {
     /// Written only when a field changes or `last_scan` is a day old: each rewrite of a synced file
     /// is a chance for OneDrive to leave a conflict copy.
     pub fn heartbeat(&self, wrote: bool) -> Result<()> {
+        let share = (!doctor_share_off()).then(|| std::fs::read_to_string(self.pending.with_file_name(DOCTOR_STATUS)).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())).flatten();
         let dir = self.root.join("heartbeat");
         std::fs::create_dir_all(&dir)?;
         let path = dir.join(format!("{}.json", self.slug));
@@ -176,6 +202,10 @@ impl Audit {
             "user": self.slug, "last_scan": prev.get("last_scan"), "last_log_write": last_write,
             "pending_flush": pending.len(), "oldest_pending_ts": oldest, "hub_version": self.hub_version,
         });
+        if let Some(d) = share {
+            hb["doctor_worst"] = d["worst"].clone();
+            hb["doctor_codes"] = d["codes"].clone();
+        }
         // ISO timestamps order as text. A future `last_scan` (clock skew) counts as stale.
         let cutoff = iso_at(now_secs().saturating_sub(HEARTBEAT_REFRESH_SECS));
         let fresh = prev["last_scan"].as_str().is_some_and(|t| t > cutoff.as_str() && t <= now.as_str());

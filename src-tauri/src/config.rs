@@ -38,7 +38,17 @@ pub struct AppConfig {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct AutoRule {
     pub id: String,
+    /// Legacy single action (before rules v2). `load` moves it into `actions`; never written back.
+    #[serde(default, skip_serializing)]
     pub action: String,
+    /// "move", "log-it", "voc", "hide", "todo". Each runs on its own; `has` is the only check engine code makes.
+    #[serde(default)]
+    pub actions: Vec<String>,
+    /// "category" (default) or "series". A series is an exact normalized meeting title.
+    #[serde(default)]
+    pub scope: String,
+    #[serde(default)]
+    pub series: Vec<String>,
     pub enabled: bool,
     pub dest: Option<PathBuf>,
     pub mode: String,
@@ -48,6 +58,12 @@ pub struct AutoRule {
     /// Only files converted on or after this ISO date (`None` = no lower bound).
     #[serde(default)]
     pub since: Option<String>,
+}
+
+impl AutoRule {
+    pub fn has(&self, action: &str) -> bool {
+        self.actions.iter().any(|a| a == action)
+    }
 }
 
 fn config_file(config_dir: &Path) -> PathBuf {
@@ -60,9 +76,16 @@ pub fn load(config_dir: &Path) -> AppConfig {
     let Some(mut cfg) = std::fs::read_to_string(&path).ok().and_then(|s| serde_json::from_str::<AppConfig>(&s).ok()) else {
         return AppConfig::default();
     };
+    let legacy = cfg.auto_rules.iter().any(|r| r.actions.is_empty() && !r.action.is_empty());
+    for r in cfg.auto_rules.iter_mut().filter(|r| r.actions.is_empty() && !r.action.is_empty()) {
+        r.actions = vec![std::mem::take(&mut r.action)];
+    }
+    if legacy {
+        let _ = save(config_dir, &cfg);
+    }
     if !cfg.raw_stub_migrated {
         let today = crate::transcripts::today_utc();
-        cfg.auto_rules.iter_mut().filter(|r| r.action == "log-it" && r.since.is_none()).for_each(|r| r.since = Some(today.clone()));
+        cfg.auto_rules.iter_mut().filter(|r| r.has("log-it") && r.since.is_none()).for_each(|r| r.since = Some(today.clone()));
         cfg.raw_stub_migrated = true;
         let _ = save(config_dir, &cfg);
     }

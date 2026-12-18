@@ -6,10 +6,10 @@ let invoke, listen, toast, showView, syncMenuDot, getVersion;
 // --- OneDrive health (Rust onedrive.rs probes every 5 min and on Refresh) ---
 
 export const onedriveWorst = () => onedriveSummary(onedriveStatus).worst;
+export const onedriveLine = () => onedriveSummary(onedriveStatus).setting;
 let onedriveStatus = null;
 const onedrivePill = document.querySelector("#onedrive-pill");
 const onedriveBanner = document.querySelector("#onedrive-banner");
-const onedriveBadgeTag = document.querySelector("#onedrive-badge .nav-tag");
 const ODSNOOZE = "onedriveSnoozeUntil";
 let restarting = false;
 let lastRestart = ""; // pasted into "Copy details" so a failed restart can be reported
@@ -23,9 +23,7 @@ export function renderOneDrive(status) {
   onedrivePill.classList.toggle("od-red", sum.worst === "red");
   onedrivePill.classList.toggle("count-alert", sum.worst === "yellow");
   document.querySelector("#onedrive-pill-text").textContent = sum.pill;
-  onedriveBadgeTag.classList.toggle("hidden", !issue);
-  onedriveBadgeTag.textContent = issue ? "!" : "";
-  document.querySelector("#onedrive-badge kbd").classList.toggle("hidden", issue);
+  document.dispatchEvent(new Event("onedrive-changed")); // the Doctor nav tag counts a OneDrive problem
   const snoozed = Number(localStorage.getItem(ODSNOOZE) || 0) > Date.now();
   onedriveBanner.classList.toggle("hidden", !(sum.banner && !snoozed));
   document.querySelector("#onedrive-banner-text").textContent = sum.banner;
@@ -120,7 +118,9 @@ export async function refreshOneDrive({ manual = false } = {}) {
   }
 }
 
-export function showOneDriveView() {
+/** `from === "doctor"` shows a back link; click handlers pass an Event here, which is ignored. */
+export function showOneDriveView(from) {
+  document.querySelector("#onedrive-back").classList.toggle("hidden", from !== "doctor");
   showView("onedrive");
   if (onedriveStatus) renderOneDrivePage(onedriveStatus);
 }
@@ -151,7 +151,7 @@ export function initOneDrive(deps) {
   ({ invoke, listen, toast, showView, syncMenuDot, getVersion } = deps);
   listen("onedrive-status", (event) => renderOneDrive(event.payload));
   invoke("refresh_onedrive_status").then(renderOneDrive).catch(() => {});
-  document.querySelector("#onedrive-badge").addEventListener("click", showOneDriveView);
+  document.querySelector("#onedrive-back").addEventListener("click", () => document.querySelector("#doctor-badge").click());
   onedrivePill.addEventListener("click", showOneDriveView);
   document.querySelector("#onedrive-banner-btn").addEventListener("click", showOneDriveView);
   document.querySelector("#onedrive-setting-btn").addEventListener("click", showOneDriveView);

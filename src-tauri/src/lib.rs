@@ -4,6 +4,7 @@ mod config;
 mod counts;
 #[cfg(target_os = "macos")]
 mod default_handler;
+mod doctor;
 mod frontmatter;
 mod graph;
 mod index;
@@ -380,7 +381,7 @@ fn scan_transcripts(app: &AppHandle) {
 /// Applies the auto rules (caller holds `transcripts_scan`). Failures are kept for the page banner and retried next scan.
 fn run_auto_move(state: &AppState) {
     let rules = state.config.lock_recover().auto_rules.clone();
-    *state.move_error.lock_recover() = if rules.iter().any(|r| r.enabled && r.action == "move") {
+    *state.move_error.lock_recover() = if rules.iter().any(|r| r.enabled && r.has("move")) {
         match transcripts::auto_move(&state.transcripts_dir, &rules) {
             Ok(r) if !r.errors.is_empty() => Some(r.errors.join("; ")),
             Ok(r) => (r.skipped > 0).then(|| format!("{} transcript(s) could not be moved; will retry", r.skipped)),
@@ -399,19 +400,46 @@ fn sync_raw_stubs(state: &AppState) {
         (cfg.auto_rules.clone(), cfg.raw_path.clone())
     };
     if let Some(raw) = raw {
-        if let Err(e) = transcripts::auto_add_to_raw(&state.transcripts_dir, &raw, &rules) {
-            tracing::warn!("auto raw notes: {e:#}");
+        match transcripts::auto_add_to_raw(&state.transcripts_dir, &raw, &rules) {
+            Ok(n) => audit::bump(&state.transcripts_dir, "auto_added_to_raw", n),
+            Err(e) => tracing::warn!("auto raw notes: {e:#}"),
         }
     }
-    if let Err(e) = transcripts::auto_hide(&state.transcripts_dir, &rules) {
-        tracing::warn!("auto hide: {e:#}");
+    sync_auto_todos(state, &rules);
+    match transcripts::auto_hide(&state.transcripts_dir, &rules) {
+        Ok(n) => audit::bump(&state.transcripts_dir, "auto_hidden", n),
+        Err(e) => tracing::warn!("auto hide: {e:#}"),
     }
     let Some(bridge) = transcripts::bridge_dir() else { return };
     let _ = std::fs::remove_file(bridge.join("log-queue.json")); // left by 0.7.x; nothing reads it any more
-    if rules.iter().any(|r| r.action == "voc") || bridge.join("voc-queue.json").exists() {
-        if let Err(e) = transcripts::write_voc_queue(&state.transcripts_dir, &rules, &bridge) {
-            tracing::warn!("write voc queue: {e:#}");
+    if rules.iter().any(|r| r.has("voc")) || bridge.join("voc-queue.json").exists() {
+        let before = transcripts::queued_vtts(&bridge);
+        match transcripts::write_voc_queue(&state.transcripts_dir, &rules, &bridge) {
+            Ok(_) => audit::bump(&state.transcripts_dir, "auto_voc_flagged", transcripts::queued_vtts(&bridge).difference(&before).count()),
+            Err(e) => tracing::warn!("write voc queue: {e:#}"),
         }
+    }
+}
+
+/// Auto "todo" rules: one todo per transcript with action items, only when Todos is set up. A failure pauses the action,
+/// shows on the Transcripts banner, and leaves `todo_id` unset so the next scan retries.
+fn sync_auto_todos(state: &AppState, rules: &[config::AutoRule]) {
+    if !rules.iter().any(|r| r.enabled && r.has("todo")) {
+        return;
+    }
+    let Some(data_dir) = state.transcripts_dir.parent() else { return };
+    let outcome = todos::open(&todos::resolve_db(data_dir)).map_err(|e| format!("{e:#}")).and_then(|mut conn| {
+        transcripts::auto_create_todos(&state.transcripts_dir, rules, |title, note| todos::create(&mut conn, title, Some(note), "open", None, None).map(|t| t.id))
+            .map_err(|e| format!("{e:#}"))
+    });
+    match outcome {
+        Ok(r) => {
+            audit::bump(&state.transcripts_dir, "auto_todos_created", r.created);
+            if let Some(e) = r.error {
+                *state.move_error.lock_recover() = Some(format!("Create todo failed: {e}"));
+            }
+        }
+        Err(e) => *state.move_error.lock_recover() = Some(format!("Create todo failed: {e}")),
     }
 }
 
@@ -731,9 +759,13 @@ fn move_transcripts(state: State<Arc<AppState>>, vtts: Vec<String>, dest: String
 fn set_auto_rules(app: AppHandle, state: State<Arc<AppState>>, rules: Vec<config::AutoRule>) -> Result<(), String> {
     let no_raw = state.config.lock_recover().raw_path.is_none();
     if let Some(bad) = rules.iter().find(|r| {
-        !["move", "log-it", "voc", "hide"].contains(&r.action.as_str()) || (r.action == "move" && r.dest.is_none()) || (r.action == "log-it" && r.enabled && no_raw)
+        r.actions.is_empty()
+            || !r.actions.iter().all(|a| ["move", "log-it", "voc", "hide", "todo"].contains(&a.as_str()))
+            || (r.has("move") && r.dest.is_none())
+            || (r.has("log-it") && r.enabled && no_raw)
+            || (r.scope == "series" && r.series.is_empty() && r.mode != "exclude")
     }) {
-        return Err(format!("Rule {} is incomplete (a move rule needs a folder; \"Add to Second Brain\" needs your raw folder set in Settings).", bad.id));
+        return Err(format!("Rule {} is incomplete (pick at least one action; a move rule needs a folder; \"Add to Second Brain\" needs your raw folder set in Settings; a series rule needs a series).", bad.id));
     }
     {
         let mut cfg = state.config.lock_recover();
@@ -751,7 +783,12 @@ fn set_auto_rules(app: AppHandle, state: State<Arc<AppState>>, rules: Vec<config
 }
 
 #[tauri::command]
-fn preview_auto_rule(state: State<Arc<AppState>>, rules: Vec<config::AutoRule>, idx: usize) -> usize {
+fn get_transcript_series(state: State<Arc<AppState>>) -> Vec<transcripts::SeriesInfo> {
+    transcripts::series_list(&state.transcripts_dir)
+}
+
+#[tauri::command]
+fn preview_auto_rule(state: State<Arc<AppState>>, rules: Vec<config::AutoRule>, idx: usize) -> Vec<(String, usize)> {
     transcripts::auto_move_preview(&state.transcripts_dir, &rules, idx)
 }
 
@@ -859,6 +896,71 @@ fn red_episode_starts(was_red: &std::sync::atomic::AtomicBool, worst: &str) -> b
     use std::sync::atomic::Ordering::SeqCst;
     let red = worst == "red";
     was_red.swap(red, SeqCst) != red && red
+}
+
+/// Doctor page: the vault script's findings plus Hub-native probes (OneDrive, vault path, search index, Todos).
+fn doctor_check(app: &AppHandle) -> doctor::Report {
+    use doctor::{Check, Finding};
+    let state = app.state::<Arc<AppState>>();
+    let (vault, inbox, root) = {
+        let cfg = state.config.lock_recover().clone();
+        (cfg.vault_path, cfg.inbox_path, cfg.shared_raw_path.as_deref().and_then(|p| p.parent()).map(|p| p.to_path_buf()))
+    };
+    let script = root.as_ref().map(|r| r.join("skills-repo/scripts/doctor-scan.py"));
+    let outcome = match (&root, &script) {
+        (Some(r), Some(s)) if s.is_file() => match todos_setup::any_python3() {
+            Some(py) => doctor::run_script(&py, s, r),
+            None => doctor::Outcome::NoPython,
+        },
+        _ => doctor::Outcome::NoScript,
+    };
+    let mut native = vec![];
+    let mut checks = vec![];
+    let mark = |ok: bool, label: &str, sev: &'static str, id: &str, title: &str, detail: &str, steps: &[&str]| -> (Check, Option<Finding>) {
+        let check = Check { group: "Hub".into(), label: label.into(), state: if ok { "g" } else if sev == "red" { "r" } else { "y" } };
+        (check, (!ok).then(|| Finding { id: id.into(), group: "Hub".into(), severity: sev, title: title.into(), detail: detail.into(), steps: steps.iter().map(|s| s.to_string()).collect(), actions: vec![] }))
+    };
+    let (c, f) = mark(vault.as_deref().is_some_and(|v| v.is_dir()), "Vault path reachable", "red", "vault_path", "The Hub can't reach your vault folder",
+        "The vault path in Settings does not exist on this computer.", &["Open Settings and choose the vault folder again.", "If it is missing, check OneDrive is syncing."]); checks.push(c);
+    native.extend(f.map(|mut x| { x.actions = vec![doctor::Action { kind: "page", label: "Open Settings".into(), arg: "onboarding".into() }]; x }));
+    let od = onedrive::probe(vault.as_deref(), inbox.as_deref());
+    checks.push(Check { group: "Hub".into(), label: "OneDrive healthy".into(), state: match od.worst { "ok" => "g", "red" => "r", _ => "y" } });
+    for i in od.issues.iter().filter(|i| i.severity != "info") {
+        native.push(Finding { id: format!("onedrive:{}", i.code), group: "Hub".into(), severity: i.severity, title: i.title.clone(), detail: i.detail.clone(), steps: i.steps.clone(), actions: vec![doctor::Action { kind: "page", label: "Open OneDrive page".into(), arg: "onedrive".into() }] });
+    }
+    let (c, f) = mark(!matches!(*state.status.lock_recover(), IndexStatus::Error), "Search index OK", "yellow", "index_error", "The search index failed to build",
+        "The last rebuild hit an error, so search results may be stale.", &["Press Rebuild index.", "If it fails again, use Copy details and send them to Zac."]); checks.push(c);
+    native.extend(f.map(|mut x| { x.actions = vec![doctor::Action { kind: "reindex", label: "Rebuild index".into(), arg: String::new() }]; x }));
+    // Todos are optional, so a missing setup is info (never turns the page yellow).
+    if let Ok(dir) = app.path().app_data_dir() {
+        let t = todos_setup::check(&dir, &todos::resolve_db(&dir));
+        checks.push(Check { group: "Hub".into(), label: "Todos connected to Claude".into(), state: if t.ok { "g" } else { "y" } });
+        if !t.ok { native.push(Finding { id: "todos".into(), group: "Hub".into(), severity: "info", title: "Todos are not connected to Claude".into(),
+            detail: "The Todos list works, but Claude can't read or add to it yet.".into(), steps: vec!["Press Set up Todos.".into()],
+            actions: vec![doctor::Action { kind: "todos_setup", label: "Set up Todos".into(), arg: String::new() }, doctor::Action { kind: "page", label: "Open Todos".into(), arg: "todos".into() }] }); }
+    }
+    let report = doctor::evaluate(outcome, native, checks, od.checked_at);
+    let mut codes: Vec<&str> = report.findings.iter().filter(|f| f.severity != "info").map(|f| f.id.split(':').next().unwrap_or("")).collect();
+    codes.sort_unstable();
+    codes.dedup();
+    let _ = std::fs::write(state.transcripts_dir.join(audit::DOCTOR_STATUS), serde_json::json!({ "worst": report.worst, "codes": codes }).to_string());
+    sync_usage(app);
+    report
+}
+
+#[tauri::command]
+fn get_doctor_share() -> bool {
+    !audit::doctor_share_off()
+}
+
+#[tauri::command]
+fn set_doctor_share(on: bool) -> Result<(), String> {
+    audit::set_doctor_share(on).map_err(|e| format!("{e:#}"))
+}
+
+#[tauri::command]
+async fn run_doctor(app: AppHandle) -> Result<doctor::Report, String> {
+    tauri::async_runtime::spawn_blocking(move || doctor_check(&app)).await.map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1364,6 +1466,8 @@ pub fn run() {
             get_shared_raw_count,
             get_plugin_drift,
             refresh_onedrive_status,
+            run_doctor, get_doctor_share, set_doctor_share,
+            get_transcript_series,
             open_onedrive,
             scan_stuck_copies,
             clean_stuck_copies,

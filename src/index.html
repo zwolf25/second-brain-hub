@@ -33,9 +33,9 @@
         <a id="subscribers-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Subscribers<kbd>⌘4</kbd></a>
         <a id="transcripts-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>Transcripts<kbd>⌘5</kbd></a>
         <a id="pipeline-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h12M3 18h6"/></svg>Market Intel<span class="nav-tag hidden"></span><kbd>⌘6</kbd></a>
-        <a id="onedrive-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>OneDrive<span class="nav-tag hidden"></span><kbd>⌘7</kbd></a>
         <hr />
-        <a id="todos-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Todos<kbd>⌘8</kbd></a>
+        <a id="todos-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Todos<kbd>⌘7</kbd></a>
+        <a id="doctor-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 2a2 2 0 0 0-2 2v5H4a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h5v5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-5h5a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-5V4a2 2 0 0 0-2-2z"/></svg>Doctor<span class="nav-tag hidden"></span><kbd>⌘8</kbd></a>
         <a id="settings-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>Settings<kbd>⌘,</kbd></a>
       </nav>
       <!-- Settings: shown until a valid vault folder is configured, and
@@ -134,6 +134,20 @@
           </li>
           <li class="setting-row">
             <div class="setting-row-main">
+              <span class="setting-label">Share setup status</span>
+              <span class="setting-value muted">The Hub shares its version and your Doctor status (no file names or contents) with Zac so he can help. Turn off in Settings.</span>
+            </div>
+            <input id="doctor-share-toggle" type="checkbox" />
+          </li>
+          <li class="setting-row">
+            <div class="setting-row-main">
+              <span class="setting-label">Setup check</span>
+              <span class="setting-value muted">Checks Claude, plugins, hooks and your vault. Worth running once after setup.</span>
+            </div>
+            <button id="doctor-open-btn" class="topbar-btn">Open Doctor</button>
+          </li>
+          <li class="setting-row">
+            <div class="setting-row-main">
               <span class="setting-label">OneDrive sync</span>
               <span class="setting-value" id="onedrive-setting-value">Checking…</span>
             </div>
@@ -173,7 +187,7 @@
           </div>
           <div class="search-row">
             <div class="search-inputs">
-              <input id="search-input" type="text" placeholder="Search the wiki (typo-tolerant, try a few keywords)…" autofocus />
+              <input id="search-input" type="search" placeholder="Search the wiki (typo-tolerant, try a few keywords)…" autofocus />
               <button id="filter-btn" class="topbar-btn" type="button" aria-haspopup="dialog" title="Filter and sort results">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4" /></svg>
                 Filter <span id="filter-count" class="filter-count hidden"></span>
@@ -353,7 +367,7 @@
       <section id="onedrive-view" class="skills-view hidden">
         <div class="od-page">
           <div class="od-head">
-            <span id="onedrive-checked" class="muted"></span>
+            <a id="onedrive-back" class="od-back hidden" role="button" tabindex="0">‹ Doctor</a><span id="onedrive-checked" class="muted"></span>
           </div>
           <div id="onedrive-cards"></div>
           <ul id="onedrive-checks" class="od-checks"></ul>
@@ -368,6 +382,23 @@
         </div>
       </section>
 
+      <!-- Doctor: the vault's doctor-scan.py plus Hub checks. One button hands the fix to Claude. -->
+      <section id="doctor-view" class="skills-view hidden">
+        <div class="od-page">
+          <div class="od-head">
+            <span id="doctor-checked" class="muted"></span>
+            <button id="doctor-again" class="topbar-btn">Check again</button>
+            <button id="doctor-copy" class="topbar-btn">Copy details</button>
+            <button id="doctor-claude" class="topbar-btn doctor-primary">Run full doctor in Claude</button>
+          </div>
+          <div id="doctor-banner"></div>
+          <div id="doctor-cards"></div>
+          <div id="doctor-onedrive" class="od-card od-green doctor-od"></div>
+          <details id="doctor-passed" class="od-card od-green"><summary></summary><ul id="doctor-checks" class="od-checks"></ul></details>
+          <p class="muted">These need Claude: path-reference checks, CLAUDE.md quality, conflict-copy resolution. The Hub shares its version and your Doctor status (no file names or contents) with Zac so he can help. Turn off in Settings.</p>
+        </div>
+      </section>
+
       <!-- Skills catalog: every skill in the shared vault's skills-repo,
            newest first, searchable, one click to run in Claude Code. -->
       <section id="skills-view" class="skills-view hidden">
@@ -376,7 +407,7 @@
           <button id="update-banner-btn" class="topbar-btn">Update in Claude Code</button><button id="update-banner-refresh-btn" class="topbar-btn" title="Re-check whether the plugins are still behind">Refresh</button>
         </div>
         <div class="skills-search-row">
-          <input id="skills-search" type="text" placeholder="Search all skills…" autocomplete="off" />
+          <input id="skills-search" type="search" placeholder="Search all skills…" autocomplete="off" />
           <p class="hint muted">Type to search every skill; clear the box to see the 8 most recent, then use “Show all skills” to browse the rest.</p>
         </div>
         <ul id="skills-list" class="skills-list"></ul>
@@ -426,25 +457,51 @@
       </section>
 
       <div id="rule-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rule-modal-title">
-        <div class="modal">
+        <div class="modal modal-rule">
           <h3 id="rule-modal-title">Auto rule</h3>
-          <label class="modal-field">Action
-            <select id="rule-action">
-              <option value="move">Move to a folder</option>
-              <option value="log-it">Add to Second Brain (raw note for /wiki-builder)</option>
-              <option value="voc">Flag for VoC (you click Process)</option>
-              <option value="hide">Hide old transcripts (default: older than 30 days)</option>
-            </select>
-          </label>
-          <div id="rule-dest-field" class="modal-field">Destination folder
-            <div><button id="rule-dest-btn" class="topbar-btn">Choose folder…</button> <span id="rule-dest" class="muted"></span></div>
+          <div class="rule-step">
+            <div class="rule-step-title"><span>1</span> When a transcript is…</div>
+            <div class="scope-cards" role="radiogroup" aria-label="Match transcripts by">
+              <button type="button" class="seg-btn scope-card" role="radio" data-scope="series"><span class="scope-dot"></span><span><b>Recurring series</b><span class="muted rule-sub">Meetings that repeat, like "Weekly Product Sync". Pick one or more.</span></span></button>
+              <button type="button" class="seg-btn scope-card" role="radio" data-scope="category"><span class="scope-dot"></span><span><b>Category</b><span class="muted rule-sub">Everything the Hub sorted into a category, like VoC. Pick one or more.</span></span></button>
+            </div>
+            <div id="rule-series-box" class="ms">
+              <button type="button" class="ms-btn" aria-haspopup="listbox"><span class="ms-text"></span><span class="ms-caret">▾</span></button>
+              <div class="ms-panel hidden">
+                <input id="rule-series-q" type="search" placeholder="Search series" aria-label="Search series" />
+                <div id="rule-series" class="ms-list"></div>
+              </div>
+              <p class="hint muted rule-series-note">A meeting shows up here once it has at least 2 completed runs (two converted transcripts with the same title).</p>
+            </div>
+            <div id="rule-cat-box">
+              <div class="rule-step-sub">Which transcripts</div>
+              <select id="rule-mode" class="hidden" aria-hidden="true" tabindex="-1"><option value="include">Only these categories</option><option value="exclude">Everything except these categories</option></select>
+              <div class="scope-cards" role="radiogroup" aria-label="Which transcripts">
+                <button type="button" class="scope-card mode-card" role="radio" data-mode="include"><span class="scope-dot"></span><span><b>Only these categories</b></span></button>
+                <button type="button" class="scope-card mode-card" role="radio" data-mode="exclude"><span class="scope-dot"></span><span><b>Everything except these categories</b></span></button>
+              </div>
+              <div id="rule-cats-box" class="ms">
+                <button type="button" class="ms-btn" aria-haspopup="listbox"><span class="ms-text"></span><span class="ms-caret">▾</span></button>
+                <div class="ms-panel hidden"><div id="rule-cats" class="ms-list"></div></div>
+              </div>
+            </div>
           </div>
-          <label class="modal-field">Which transcripts
-            <select id="rule-mode"><option value="include">Only these categories</option><option value="exclude">Everything except these categories</option></select>
-          </label>
-          <div id="rule-cats" class="rule-cats"></div>
-          <label id="rule-existing-field" class="modal-field hidden"><span><input id="rule-existing" type="checkbox" /> Also include transcripts already converted (otherwise only new ones from today)</span></label>
-          <label class="modal-field">Wait <input id="rule-days" type="number" min="0" value="0" style="width:4em" /> days <span id="rule-days-label">after conversion (0 = right away)</span></label>
+          <div class="rule-step">
+            <div class="rule-step-title"><span>2</span> Then do all of these <em class="muted">(a move always happens first)</em></div>
+            <p id="rule-actions-hint" class="hint rule-hint-warn hidden">Tick at least one action.</p>
+            <div class="rule-actions">
+              <label class="rule-action" data-a="move"><input type="checkbox" value="move" /><span><b>Move to a folder</b><span id="rule-dest-line" class="hidden"><button id="rule-dest-btn" type="button" class="topbar-btn">Choose folder…</button> <span id="rule-dest" class="muted"></span></span></span></label>
+              <label class="rule-action" data-a="todo"><input type="checkbox" value="todo" /><span><b>Create todo</b> <span id="rule-todo-tag" class="od-pill od-pill-yellow hidden">Set up Todos first</span><span class="muted rule-sub">One todo per transcript that has action items: "&lt;Meeting&gt; &lt;date&gt;: action items", with the summary and a link to the transcript.</span></span></label>
+              <label class="rule-action" data-a="log-it"><input type="checkbox" value="log-it" /><span><b>Add to Second Brain</b><span class="muted rule-sub">Writes a raw note for /wiki-builder. No tokens used.</span></span></label>
+              <label class="rule-action" data-a="voc"><input type="checkbox" value="voc" /><span><b>Flag for VoC</b><span class="muted rule-sub">You click Process. In a category rule this applies to the VoC category only.</span></span></label>
+              <label class="rule-action" data-a="hide"><input type="checkbox" value="hide" /><span><b>Hide old transcripts</b><span class="muted rule-sub">Hidden after the wait below, counted from the meeting date (try 30 days).</span></span></label>
+            </div>
+          </div>
+          <div class="rule-step">
+            <div class="rule-step-title"><span>3</span> Timing</div>
+            <label class="modal-field">Wait <input id="rule-days" type="number" min="0" value="0" style="width:4em" /> days <span id="rule-days-label">after conversion (0 = right away)</span></label>
+            <label class="modal-field">Only transcripts from <input id="rule-since" type="date" /> onward <span class="muted">(blank = also everything already converted)</span></label>
+          </div>
           <p id="rule-preview" class="hint muted"></p>
           <div class="modal-actions">
             <button id="rule-cancel" class="topbar-btn">Cancel</button>

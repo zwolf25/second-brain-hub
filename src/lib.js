@@ -45,6 +45,21 @@ export function onedriveDetails(status, version = "", lastRestart = "") {
   return lines.join("\n");
 }
 
+// Doctor page header: the "N things to fix" count, the first step to do, and the plain-text copy for Zac. Info findings never count.
+export function doctorSummary(report) {
+  const todo = (report?.findings ?? []).filter((f) => f.severity !== "info").sort((a, b) => (a.severity === "red" ? 0 : 1) - (b.severity === "red" ? 0 : 1));
+  const first = todo[0];
+  return { count: todo.length, worst: report?.worst ?? "ok", first: first ? `${first.title}. ${first.steps[0] ?? ""}`.trim() : "" };
+}
+
+export function doctorDetails(report, version = "") {
+  if (!report) return "Doctor not run yet.";
+  const lines = [`Second Brain Hub ${version} doctor (${report.platform}), ${new Date(report.checked_at * 1000).toISOString()}`];
+  for (const c of report.checks) lines.push(`${{ g: "OK", y: "WARN", r: "FAIL" }[c.state]}: ${c.label}`);
+  for (const f of report.findings) lines.push(`[${f.severity}] ${f.id}: ${f.title} (${f.detail})`);
+  return lines.join("\n");
+}
+
 // Escapes the three characters that matter inside element text (same set the old DOM-based version did).
 export function escapeHtml(s) {
   return String(s ?? "")
@@ -181,7 +196,7 @@ export function updateErrorText(e) {
 }
 
 // ⌘/Ctrl + key -> page. The `<kbd>` hints in index.html must list exactly these keys, numbered in menu order (lib.test.js checks it).
-export const NAV_KEYS = { 1: "search", 2: "map", 3: "skills", 4: "subscribers", 5: "transcripts", 6: "pipeline", 7: "onedrive", 8: "todos", ",": "settings" };
+export const NAV_KEYS = { 1: "search", 2: "map", 3: "skills", 4: "subscribers", 5: "transcripts", 6: "pipeline", 7: "todos", 8: "doctor", ",": "settings" };
 
 // Number on the Market Intel menu row: items waiting in queues plus stale outputs.
 // Market Intel status line. `note` is the last manual Refresh: "checking", "failed", "owner" (not this machine) or "".

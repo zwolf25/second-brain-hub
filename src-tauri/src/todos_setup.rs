@@ -65,6 +65,13 @@ fn uv_pythons(home: Option<&Path>) -> Vec<String> {
     v
 }
 
+/// Any Python 3 (the doctor script is stdlib-only). The Windows Store `python` stub prints nothing, so it counts as missing.
+pub fn any_python3() -> Option<String> {
+    python_candidates(home().as_deref()).into_iter().find(|c| {
+        Command::new(c).args(["-c", "import sys;print(int(sys.version_info[0]==3))"]).output().is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "1")
+    })
+}
+
 fn python_is_310(cmd: &str) -> bool {
     Command::new(cmd).args(["-c", "import sys;print(int(sys.version_info>=(3,10)))"]).output()
         .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "1")

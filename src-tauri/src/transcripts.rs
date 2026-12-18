@@ -336,6 +336,9 @@ pub struct Entry {
     /// An auto "hide" rule already hid this row once; unhiding it sticks.
     #[serde(default)]
     pub auto_hid: bool,
+    /// The aiwork todo an auto "todo" rule created for this transcript; set once so a rescan never duplicates it.
+    #[serde(default)]
+    pub todo_id: Option<String>,
     /// "manual" or "auto"; a moved file is never auto-moved again. "undone" (after Undo) also blocks auto rules
     /// but shows no "Moved to" badge.
     #[serde(default)]
@@ -649,6 +652,7 @@ pub fn scan(src: &Path, out: &Path, rules: &Rules) -> Result<ScanReport> {
                 if let Some(old) = state.entries.get(&name) {
                     entry.md_path = old.md_path.clone();
                     (entry.hidden, entry.hidden_reason, entry.logged, entry.moved_by, entry.auto_hid) = (old.hidden, old.hidden_reason.clone(), old.logged, old.moved_by.clone(), old.auto_hid);
+                    entry.todo_id = old.todo_id.clone();
                     entry.moved_from = old.moved_from.clone();
                     (entry.voc_ingested, entry.voc_skip) = (old.voc_ingested, old.voc_skip);
                     if !migrating || entry.header.is_some() || old.title != entry.title {
@@ -900,11 +904,11 @@ pub fn undo_move(out: &Path, vtts: &[String]) -> Result<MoveReport> {
     Ok(report)
 }
 
-fn in_scope(rule: &crate::config::AutoRule, e: &Entry, today: u64) -> bool {
-    let listed = rule.categories.contains(&e.category);
+fn in_scope(rule: &crate::config::AutoRule, e: &Entry, today: u64, action: &str) -> bool {
+    let listed = if rule.scope == "series" { rule.series.contains(&title_norm(&e.title)) } else { rule.categories.contains(&e.category) };
     let in_scope = if rule.mode == "exclude" { !listed } else { listed };
     // "hide" ages by the meeting date, so history converted today is still old; other rules wait after conversion.
-    let aged_from = if rule.action == "hide" { e.date.as_deref().or(e.converted_at.as_deref()) } else { e.converted_at.as_deref() };
+    let aged_from = if action == "hide" { e.date.as_deref().or(e.converted_at.as_deref()) } else { e.converted_at.as_deref() };
     let old_enough = aged_from.is_some_and(|d| today >= crate::audit::days_since_epoch(d) + rule.after_days);
     let since = rule.since.as_deref().is_none_or(|s| e.converted_at.as_deref().is_some_and(|d| d >= s));
     in_scope && old_enough && since
@@ -916,25 +920,32 @@ fn claiming_rule(rules: &[crate::config::AutoRule], e: &Entry, today: u64, previ
     rules
         .iter()
         .enumerate()
-        .find(|(i, r)| r.action == "move" && (r.enabled || preview == Some(*i)) && e.moved_by.is_none() && in_scope(r, e, today))
+        .find(|(i, r)| r.has("move") && (r.enabled || preview == Some(*i)) && e.moved_by.is_none() && in_scope(r, e, today, "move"))
         .map(|(i, _)| i)
 }
 
-/// Files `rules[idx]` would move now (the dry-run count shown before saving); earlier rules win overlaps.
-pub fn auto_move_preview(out: &Path, rules: &[crate::config::AutoRule], idx: usize) -> usize {
+/// What `rules[idx]` would do now, per action (the dry-run counts shown before saving); earlier move rules win overlaps.
+pub fn auto_move_preview(out: &Path, rules: &[crate::config::AutoRule], idx: usize) -> Vec<(String, usize)> {
     let today = crate::audit::days_since_epoch(&today_utc());
-    let action = rules.get(idx).map_or("", |r| r.action.as_str());
-    load_state(out)
-        .entries
-        .values()
-        .filter(|e| e.duplicate_of.is_none() && e.md_path.as_deref().is_some_and(|p| Path::new(p).is_file()))
-        .filter(|e| match action {
-            "log-it" => !e.logged && !e.hidden && in_scope(&rules[idx], e, today),
-            "voc" => voc_eligible(&rules[idx], e, today),
-            "hide" => !e.hidden && !e.auto_hid && in_scope(&rules[idx], e, today),
-            _ => claiming_rule(rules, e, today, Some(idx)) == Some(idx),
+    let Some(rule) = rules.get(idx) else { return vec![] };
+    let state = load_state(out);
+    let entries: Vec<&Entry> = state.entries.values().filter(|e| e.duplicate_of.is_none() && e.md_path.as_deref().is_some_and(|p| Path::new(p).is_file())).collect();
+    rule.actions
+        .iter()
+        .map(|a| {
+            let n = entries
+                .iter()
+                .filter(|e| match a.as_str() {
+                    "log-it" => !e.logged && !e.hidden && in_scope(rule, e, today, a),
+                    "voc" => voc_eligible(rule, e, today),
+                    "hide" => !e.hidden && !e.auto_hid && in_scope(rule, e, today, a),
+                    "todo" => todo_wanted(rule, e, today),
+                    _ => claiming_rule(rules, e, today, Some(idx)) == Some(idx),
+                })
+                .count();
+            (a.clone(), n)
         })
-        .count()
+        .collect()
 }
 
 /// Runs at the end of each scan. A manually moved file (`moved_by` set) is never touched again,
@@ -1058,11 +1069,11 @@ pub fn add_to_raw(out: &Path, raw: &Path, vtts: &[String]) -> Result<(usize, usi
 /// records the final path; a later move patches it. Returns the number written.
 pub fn auto_add_to_raw(out: &Path, raw: &Path, rules: &[crate::config::AutoRule]) -> Result<usize> {
     let today = crate::audit::days_since_epoch(&today_utc());
-    let stub_rules: Vec<_> = rules.iter().filter(|r| r.action == "log-it" && r.enabled).collect();
+    let stub_rules: Vec<_> = rules.iter().filter(|r| r.has("log-it") && r.enabled).collect();
     if stub_rules.is_empty() {
         return Ok(0);
     }
-    stub_entries(out, raw, |_, e| !e.logged && !e.hidden && e.raw_note.is_none() && stub_rules.iter().any(|r| in_scope(r, e, today))).map(|(w, _)| w)
+    stub_entries(out, raw, |_, e| !e.logged && !e.hidden && e.raw_note.is_none() && stub_rules.iter().any(|r| in_scope(r, e, today, "log-it"))).map(|(w, _)| w)
 }
 
 /// Auto rules: hides visible transcripts an enabled "hide" rule covers (meeting dated `after_days` ago or more). Each row is
@@ -1070,13 +1081,13 @@ pub fn auto_add_to_raw(out: &Path, raw: &Path, rules: &[crate::config::AutoRule]
 /// an "Add to Second Brain" rule has seen it. Returns the number hidden.
 pub fn auto_hide(out: &Path, rules: &[crate::config::AutoRule]) -> Result<usize> {
     let today = crate::audit::days_since_epoch(&today_utc());
-    let hide_rules: Vec<_> = rules.iter().filter(|r| r.action == "hide" && r.enabled).collect();
+    let hide_rules: Vec<_> = rules.iter().filter(|r| r.has("hide") && r.enabled).collect();
     if hide_rules.is_empty() {
         return Ok(0);
     }
     let mut state = load_state(out);
     let mut n = 0;
-    for e in state.entries.values_mut().filter(|e| !e.hidden && !e.auto_hid && hide_rules.iter().any(|r| in_scope(r, e, today))) {
+    for e in state.entries.values_mut().filter(|e| !e.hidden && !e.auto_hid && hide_rules.iter().any(|r| in_scope(r, e, today, "hide"))) {
         (e.hidden, e.hidden_reason, e.auto_hid) = (true, Some("auto".into()), true);
         n += 1;
     }
@@ -1086,17 +1097,104 @@ pub fn auto_hide(out: &Path, rules: &[crate::config::AutoRule]) -> Result<usize>
     Ok(n)
 }
 
+#[derive(Debug, Serialize, PartialEq)]
+pub struct SeriesInfo {
+    /// `title_norm` of the title: what a series rule stores.
+    pub key: String,
+    pub title: String,
+    pub category: String,
+    pub count: usize,
+    pub last: Option<String>,
+}
+
+/// Recurring meetings for the rule picker: titles that occur at least twice (duplicates ignored), most recent first.
+pub fn series_list(out: &Path) -> Vec<SeriesInfo> {
+    let mut by: std::collections::BTreeMap<String, SeriesInfo> = std::collections::BTreeMap::new();
+    for e in load_state(out).entries.values().filter(|e| e.duplicate_of.is_none()) {
+        let s = by.entry(title_norm(&e.title)).or_insert_with(|| SeriesInfo { key: title_norm(&e.title), title: e.title.clone(), category: e.category.clone(), count: 0, last: None });
+        s.count += 1;
+        let d = e.date.clone().or_else(|| e.converted_at.clone());
+        if d > s.last {
+            (s.last, s.category) = (d, e.category.clone());
+        }
+    }
+    let mut v: Vec<SeriesInfo> = by.into_values().filter(|s| s.count >= 2).collect();
+    v.sort_by(|a, b| b.last.cmp(&a.last).then(a.title.cmp(&b.title)));
+    v
+}
+
+/// An auto "todo" rule creates one todo per transcript that has action items. Hidden rows, duplicates and rows that
+/// already made a todo are skipped, and `since` (default: the day the rule was saved) stops an upgrade back-filling history.
+fn todo_wanted(rule: &crate::config::AutoRule, e: &Entry, today: u64) -> bool {
+    e.todo_id.is_none() && !e.hidden && e.header.as_ref().is_some_and(|h| !h.actions.is_empty()) && in_scope(rule, e, today, "todo")
+}
+
+/// Title, note for the todo. The note ends with the transcript path (the path at creation; a later manual move is not patched).
+pub fn todo_text(e: &Entry) -> (String, String) {
+    let date = e.date.clone().or_else(|| e.converted_at.clone()).unwrap_or_else(today_utc);
+    let h = e.header.as_ref();
+    let mut note = String::new();
+    if let Some(s) = h.and_then(|h| h.summary.as_deref()).filter(|s| !s.trim().is_empty()) {
+        note += &format!("{}\n\n", s.trim());
+    }
+    note += "Action items:\n";
+    h.into_iter().flat_map(|h| h.actions.iter()).for_each(|a| note += &format!("- {a}\n"));
+    note += &format!("\nTranscript: {}", e.md_path.as_deref().unwrap_or(""));
+    (format!("{} {date}: action items", e.title), note)
+}
+
+#[derive(Debug, Default)]
+pub struct TodoReport {
+    pub created: usize,
+    /// First failure, kept for the page banner. `todo_id` stays unset so the next scan retries.
+    pub error: Option<String>,
+}
+
+/// Creates the todos for enabled "todo" rules via `create(title, note) -> todo id`. Stops at the first failure.
+pub fn auto_create_todos(out: &Path, rules: &[crate::config::AutoRule], mut create: impl FnMut(&str, &str) -> Result<String>) -> Result<TodoReport> {
+    let today = crate::audit::days_since_epoch(&today_utc());
+    let todo_rules: Vec<_> = rules.iter().filter(|r| r.has("todo") && r.enabled).collect();
+    let mut report = TodoReport::default();
+    if todo_rules.is_empty() {
+        return Ok(report);
+    }
+    let mut state = load_state(out);
+    for e in state.entries.values_mut().filter(|e| e.duplicate_of.is_none() && e.md_path.as_deref().is_some_and(|p| Path::new(p).is_file()) && todo_rules.iter().any(|r| todo_wanted(r, e, today))) {
+        let (title, note) = todo_text(e);
+        match create(&title, &note) {
+            Ok(id) => {
+                e.todo_id = Some(id);
+                report.created += 1;
+            }
+            Err(err) => {
+                report.error = Some(format!("{err:#}"));
+                break;
+            }
+        }
+    }
+    if report.created > 0 {
+        save_state(out, &state)?;
+    }
+    Ok(report)
+}
+
 /// VoC runs only on rows the categorizer filed under a rule's categories, never `Other`, and never ones the user
 /// skipped or already sent. Hidden/logged state is irrelevant: VoC and log-it are independent.
 fn voc_eligible(rule: &crate::config::AutoRule, e: &Entry, today: u64) -> bool {
-    !e.voc_ingested && !e.voc_skip && e.category != "Other" && in_scope(rule, e, today)
+    !e.voc_ingested && !e.voc_skip && e.category != "Other" && in_scope(rule, e, today, "voc")
 }
 
 /// Writes `voc-queue.json`, same shape as the log-it queue plus the per-run cap the skill must honor.
 pub fn write_voc_queue(out: &Path, rules: &[crate::config::AutoRule], bridge: &Path) -> Result<usize> {
     let today = crate::audit::days_since_epoch(&today_utc());
-    let voc_rules: Vec<_> = rules.iter().filter(|r| r.action == "voc" && r.enabled).collect();
+    let voc_rules: Vec<_> = rules.iter().filter(|r| r.has("voc") && r.enabled).collect();
     write_queue(out, bridge, "voc-queue.json", |e| voc_rules.iter().any(|r| voc_eligible(r, e, today)), Some(VOC_MAX_PER_RUN))
+}
+
+/// Queue entries (by `vtt`) in a `voc-queue.json`; used to count only rows newly flagged since the previous scan.
+pub fn queued_vtts(bridge: &Path) -> std::collections::HashSet<String> {
+    let doc: serde_json::Value = std::fs::read_to_string(bridge.join("voc-queue.json")).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
+    doc["items"].as_array().into_iter().flatten().filter_map(|i| i["vtt"].as_str().map(String::from)).collect()
 }
 
 pub const VOC_MAX_PER_RUN: usize = 5;
@@ -1104,7 +1202,7 @@ pub const VOC_MAX_PER_RUN: usize = 5;
 /// Rows an enabled VoC rule has flagged (first `VOC_MAX_PER_RUN`); the Transcripts page offers them in one click.
 pub fn voc_ready(out: &Path, rules: &[crate::config::AutoRule]) -> Vec<String> {
     let today = crate::audit::days_since_epoch(&today_utc());
-    let voc_rules: Vec<_> = rules.iter().filter(|r| r.action == "voc" && r.enabled).collect();
+    let voc_rules: Vec<_> = rules.iter().filter(|r| r.has("voc") && r.enabled).collect();
     load_state(out)
         .entries
         .iter()
@@ -1472,20 +1570,21 @@ mod tests {
         scan(&src, &out, &Rules::embedded()).unwrap();
         let rule = |id: &str, dest: &Path, mode: &str, cats: &[&str]| crate::config::AutoRule {
             id: id.into(),
-            action: "move".into(),
+            actions: vec!["move".into()],
             enabled: true,
             dest: Some(dest.to_path_buf()),
             mode: mode.into(),
             categories: cats.iter().map(|c| c.to_string()).collect(),
             after_days: 0,
             since: None,
+            ..Default::default()
         };
         let cfg = vec![rule("r", &dest, "include", &["Release Meetings"])];
         let r = auto_move(&out, &cfg).unwrap();
         assert_eq!((r.moved, r.errors.len()), (0, 1), "missing destination reports and never deletes");
         assert!(load_state(&out).entries[a].md_path.as_deref().is_some_and(|p| Path::new(p).is_file()));
         std::fs::create_dir_all(&dest).unwrap();
-        assert_eq!(auto_move_preview(&out, &cfg, 0), 1);
+        assert_eq!(auto_move_preview(&out, &cfg, 0), vec![("move".to_string(), 1)]);
         assert_eq!(auto_move(&out, &cfg).unwrap().moved, 1);
         let st = load_state(&out);
         assert!(st.entries[a].md_path.as_deref().unwrap().starts_with(dest.to_str().unwrap()));
@@ -1496,7 +1595,7 @@ mod tests {
         std::fs::create_dir_all(&manual).unwrap();
         assert_eq!(move_selected(&out, &[b.to_string()], &manual).unwrap().moved, 1);
         let ex = vec![rule("x", &dest, "exclude", &[])];
-        assert_eq!(auto_move_preview(&out, &ex, 0), 0);
+        assert_eq!(auto_move_preview(&out, &ex, 0)[0].1, 0);
         // two rules, two folders; the first match wins an overlap
         let (d1, d2) = (d.join("d1"), d.join("d2"));
         std::fs::create_dir_all(&d1).unwrap();
@@ -1505,7 +1604,7 @@ mod tests {
         std::fs::write(src.join("Kaizen Two-20260103_100000-Meeting Recording.vtt"), c.replace("kaizen b", "kaizen z")).unwrap();
         scan(&src, &out, &Rules::embedded()).unwrap();
         let two = vec![rule("k", &d1, "include", &["Kaizen Meetings"]), rule("all", &d2, "exclude", &[])];
-        assert_eq!(auto_move_preview(&out, &two, 1), 0, "kaizen already claimed by rule 1");
+        assert_eq!(auto_move_preview(&out, &two, 1)[0].1, 0, "kaizen already claimed by rule 1");
         assert_eq!(auto_move(&out, &two).unwrap().moved, 1);
         assert!(d1.read_dir().unwrap().count() == 1 && d2.read_dir().unwrap().count() == 0);
         // name collision gets a suffix, never an overwrite
@@ -1537,13 +1636,14 @@ mod tests {
         scan(&src, &out, &Rules::embedded()).unwrap();
         let rule = |cats: &[&str], enabled, since: Option<&str>| crate::config::AutoRule {
             id: "r".into(),
-            action: "log-it".into(),
+            actions: vec!["log-it".into()],
             enabled,
             dest: None,
             mode: "include".into(),
             categories: cats.iter().map(|c| c.to_string()).collect(),
             after_days: 0,
             since: since.map(Into::into),
+            ..Default::default()
         };
         let both = ["Release Meetings", "Kaizen Meetings"];
         assert_eq!(auto_add_to_raw(&out, &raw, &[rule(&both, false, None)]).unwrap(), 0, "disabled rule writes nothing");
@@ -1581,7 +1681,7 @@ mod tests {
         let n = "Weekly Release Management_2026-01-01_10-00_Transcript.vtt";
         std::fs::write(src.join(n), "WEBVTT\n\n00:00:01.000 --> 00:00:02.000\n<v Ann>hide me body words</v>\n").unwrap();
         scan(&src, &out, &Rules::embedded()).unwrap_or_else(|e| panic!("{e:#}"));
-        let rule = |days| crate::config::AutoRule { id: "h".into(), action: "hide".into(), enabled: true, dest: None, mode: "exclude".into(), categories: vec![], after_days: days, since: None };
+        let rule = |days| crate::config::AutoRule { id: "h".into(), actions: vec!["hide".into()], enabled: true, dest: None, mode: "exclude".into(), categories: vec![], after_days: days, since: None, ..Default::default() };
         assert_eq!(auto_hide(&out, &[rule(100_000)]).unwrap(), 0, "meeting is not that old");
         assert_eq!(auto_hide(&out, &[rule(30)]).unwrap(), 1, "converted today but the meeting date is old");
         let e = load_state(&out).entries[n].clone();
@@ -1604,7 +1704,7 @@ mod tests {
             std::fs::write(src.join(n), vtt(&format!("body {i} unique words here"))).unwrap();
         }
         scan(&src, &out, &Rules::embedded()).unwrap();
-        let rule = crate::config::AutoRule { id: "v".into(), action: "voc".into(), enabled: true, dest: None, mode: "exclude".into(), categories: vec![], after_days: 0, since: None };
+        let rule = crate::config::AutoRule { id: "v".into(), actions: vec!["voc".into()], enabled: true, dest: None, mode: "exclude".into(), categories: vec![], after_days: 0, since: None, ..Default::default() };
         let rules = [rule];
         let n0 = write_voc_queue(&out, &rules, &bridge).unwrap();
         let q: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(bridge.join("voc-queue.json")).unwrap()).unwrap();
@@ -1772,5 +1872,36 @@ mod tests {
             println!("OTHER: {}", r.title);
         }
         assert_eq!(scan(&src, out.path(), &rules).unwrap().processed, 0);
+    }
+
+    #[test]
+    fn series_scope_matches_exact_title_and_todo_is_created_once() {
+        let d = std::env::temp_dir().join(format!("tr-todo-{}", std::process::id()));
+        let (src, out) = (d.join("src"), d.join("out"));
+        std::fs::create_dir_all(&src).unwrap();
+        let (a, b) = ("Weekly Sync with Sam_2026-01-01_Transcript.vtt", "Other Meeting_2026-01-02_Transcript.vtt");
+        std::fs::write(src.join(a), vtt("Ann", "alpha")).unwrap();
+        std::fs::write(src.join(b), vtt("Bob", "beta")).unwrap();
+        scan(&src, &out, &Rules::embedded()).unwrap();
+        let mut st = load_state(&out);
+        for e in st.entries.values_mut() {
+            e.header = Some(Header { summary: Some("S".into()), actions: vec!["Do X".into()], ..Default::default() });
+        }
+        save_state(&out, &st).unwrap();
+        let rule = crate::config::AutoRule { id: "t".into(), actions: vec!["todo".into()], enabled: true, scope: "series".into(), series: vec!["weekly sync with sam".into()], mode: "include".into(), ..Default::default() };
+        let mut made = vec![];
+        let r = auto_create_todos(&out, std::slice::from_ref(&rule), |t, n| { made.push((t.to_string(), n.to_string())); Ok(format!("id{}", made.len())) }).unwrap();
+        assert_eq!(r.created, 1, "only the series matches");
+        assert!(made[0].0.starts_with("Weekly Sync with Sam ") && made[0].0.ends_with(": action items"), "{}", made[0].0);
+        assert!(made[0].1.contains("- Do X") && made[0].1.contains("Transcript: "));
+        assert_eq!(auto_create_todos(&out, std::slice::from_ref(&rule), |_, _| Ok("dup".into())).unwrap().created, 0, "rescan never duplicates");
+        // a failure leaves todo_id unset so the next scan retries
+        let mut st = load_state(&out);
+        st.entries.values_mut().for_each(|e| e.todo_id = None);
+        save_state(&out, &st).unwrap();
+        let r = auto_create_todos(&out, &[rule], |_, _| anyhow::bail!("db locked")).unwrap();
+        assert_eq!((r.created, r.error.as_deref()), (0, Some("db locked")));
+        assert!(series_list(&out).is_empty(), "single occurrences are not a series");
+        assert_eq!(auto_move_preview(&out, &[crate::config::AutoRule { actions: vec!["todo".into()], scope: "series".into(), series: vec!["weekly sync with sam".into()], mode: "include".into(), enabled: true, ..Default::default() }], 0), vec![("todo".to_string(), 1)]);
     }
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts } from "./lib.js";
+import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -417,4 +417,12 @@ test("synonymAlts: whole-word group members expand, others do not", () => {
   assert.deepEqual(synonymAlts("open work order", g), ["open work order", "open wo"]);
   assert.deepEqual(synonymAlts("two", g), ["two"]);
   assert.equal(planSearch([{ name: "Facility Manager" }], "fm", "comp", {}, [["fm", "facility manager"]]).length, 1);
+});
+
+test("doctorSummary: counts red and yellow, not info, and leads with the worst finding", () => {
+  const f = (severity, title) => ({ severity, title, steps: ["Do it."], id: title, detail: "" });
+  const r = { worst: "red", findings: [f("yellow", "Y"), f("info", "I"), f("red", "R")], checks: [], platform: "macos", checked_at: 1 };
+  assert.deepEqual(doctorSummary(r), { count: 2, worst: "red", first: "R. Do it." });
+  assert.equal(doctorSummary({ worst: "ok", findings: [] }).count, 0);
+  assert.match(doctorDetails(r, "1.0"), /\[red\] R: R/);
 });

@@ -1,3 +1,4 @@
+import { initDoctor, showDoctorView, doctorWorst } from "./doctor.js";
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
 import { initTodos, showTodosView, refreshTodos } from "./todos.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
@@ -18,6 +19,7 @@ const mapView = document.querySelector("#map-view");
 const skillsView = document.querySelector("#skills-view");
 const transcriptsView = document.querySelector("#transcripts-view");
 const onedriveView = document.querySelector("#onedrive-view");
+const doctorView = document.querySelector("#doctor-view");
 const pipelineView = document.querySelector("#pipeline-view");
 const subscribersView = document.querySelector("#subscribers-view");
 const todosView = document.querySelector("#todos-view");
@@ -218,8 +220,8 @@ openOsDefaultSettingsBtn.addEventListener("click", () => {
 
 // Every top-level section toggles through this one helper instead of each
 // show*View() hand-repeating a `classList` line per sibling section.
-const VIEWS = { onboarding, search: searchView, viewer: viewerView, map: mapView, skills: skillsView, transcripts: transcriptsView, onedrive: onedriveView, pipeline: pipelineView, subscribers: subscribersView, todos: todosView };
-const VIEW_TITLES = { onboarding: "Settings", search: "Search", map: "Neural Map", skills: "Skills", transcripts: "Transcripts", onedrive: "OneDrive Heartbeat", pipeline: "Market Intelligence Pipeline", subscribers: "Subscribers", todos: "Todos" };
+const VIEWS = { onboarding, search: searchView, viewer: viewerView, map: mapView, skills: skillsView, transcripts: transcriptsView, onedrive: onedriveView, doctor: doctorView, pipeline: pipelineView, subscribers: subscribersView, todos: todosView };
+const VIEW_TITLES = { onboarding: "Settings", search: "Search", map: "Neural Map", skills: "Skills", transcripts: "Transcripts", onedrive: "OneDrive Heartbeat", doctor: "Doctor", pipeline: "Market Intelligence Pipeline", subscribers: "Subscribers", todos: "Todos" };
 let currentView = "search";
 let hasVault = false;
 function showView(name) {
@@ -549,7 +551,7 @@ async function addToRaw(vtts) {
 
 async function offerRawRule() {
   const config = await invoke("get_config");
-  if (config.raw_stub_offer_dismissed || (config.auto_rules ?? []).some((r) => r.action === "log-it")) return;
+  if (config.raw_stub_offer_dismissed || (config.auto_rules ?? []).some((r) => r.actions?.includes("log-it"))) return;
   const yes = await confirmDialog("Add future transcripts to your raw notes automatically? You choose which categories. Nothing runs in Claude; /wiki-builder picks them up when you run it.", {
     title: "Automate this?",
     okLabel: "Set up rule",
@@ -611,7 +613,7 @@ transcriptsList.addEventListener("click", (e) => {
     items.push(["move", "Move…"], ["logit", "Add to Second Brain"]);
     if (isVoc(r)) items.push(["voc", "Process VoC"]);
     // Skip/Queue only mean something once an automatic VoC rule is on.
-    if (isVoc(r) && autoRules.some((x) => x.enabled && x.action === "voc")) items.push(r.voc_skip ? ["vocallow", "Queue for Auto VoC"] : ["vocskip", "Skip Auto VoC"]);
+    if (isVoc(r) && autoRules.some((x) => x.enabled && x.actions?.includes("voc"))) items.push(r.voc_skip ? ["vocallow", "Queue for Auto VoC"] : ["vocskip", "Skip Auto VoC"]);
     items.push(r.hidden ? ["unhide", "Unhide"] : ["hide", "Hide"]);
   }
   rowMenu.innerHTML = items.map(([act, label]) => `<button role="menuitem" data-act="${act}">${label}</button>`).join("");
@@ -645,24 +647,23 @@ document.addEventListener("keydown", (e) => e.key === "Escape" && closeRowMenu()
 let autoRules = [];
 const ruleModal = document.querySelector("#rule-modal");
 const rf = {
-  action: document.querySelector("#rule-action"),
-  existingField: document.querySelector("#rule-existing-field"),
-  existing: document.querySelector("#rule-existing"),
-  since: null, // the saved rule's `since`, kept when editing without ticking "already converted"
-  destField: document.querySelector("#rule-dest-field"),
-  dest: document.querySelector("#rule-dest"),
-  mode: document.querySelector("#rule-mode"),
-  days: document.querySelector("#rule-days"),
-  cats: document.querySelector("#rule-cats"),
-  preview: document.querySelector("#rule-preview"),
+  scope: "category",
+  series: new Set(), // checked series keys
+  seriesAll: [], // [{key, title, category, count, last}]
+  allCats: [],
+  vocCat: "",
+  todosOk: false,
   destPath: null,
   editing: -1, // index in autoRules, or -1 for a new rule
   enabled: true,
   id: "",
+  sinceTouched: false,
+  q: (s) => ruleModal.querySelector(s),
+  qa: (s) => [...ruleModal.querySelectorAll(s)],
 };
 let vocConsent = false;
 const saveRules = async (rules) => {
-  if (!vocConsent && rules.some((r) => r.enabled && r.action === "voc")) {
+  if (!vocConsent && rules.some((r) => r.enabled && r.actions?.includes("voc"))) {
     const ok = await confirmDialog(
       "Flagging VoC transcripts runs nothing by itself. When you click Process VoC, the VoC skill copies up to 5 flagged transcripts, including attendee names, into the shared VoC library that your team can read, after you approve its summary. Only the VoC category is flagged.\n\nTurn it on?",
       { title: "Flag for VoC", okLabel: "Turn on", cancelLabel: "Cancel" },
@@ -675,82 +676,153 @@ const saveRules = async (rules) => {
   autoRules = rules;
   renderAutoRules();
 };
-const ruleFromForm = () => ({
-  id: rf.id,
-  action: rf.action.value,
-  enabled: rf.enabled,
-  dest: rf.action.value === "move" ? rf.destPath : null,
-  mode: rf.mode.value,
-  categories: [...rf.cats.querySelectorAll("input:checked")].map((i) => i.value),
-  after_days: Math.max(0, parseInt(rf.days.value, 10) || 0),
-  // "Add to Second Brain" covers only newly converted transcripts unless the box is ticked, so a new rule never back-fills history.
-  since: rf.action.value !== "log-it" || rf.existing.checked ? null : (rf.since ?? new Date().toISOString().slice(0, 10)),
-});
+const ACTIONS = { move: "Move", todo: "Create todo", "log-it": "Add to Second Brain", voc: "Flag for VoC", hide: "Hide" };
+const ruleActions = () => rf.qa(".rule-action input:checked").map((i) => i.value);
+const today = () => new Date().toISOString().slice(0, 10);
+const ruleFromForm = () => {
+  const actions = ruleActions();
+  const voc = actions.includes("voc") && rf.scope === "category";
+  return {
+    id: rf.id,
+    actions,
+    enabled: rf.enabled,
+    dest: actions.includes("move") ? rf.destPath : null,
+    scope: rf.scope,
+    series: rf.scope === "series" ? [...rf.series] : [],
+    mode: voc ? "include" : rf.q("#rule-mode").value,
+    categories: voc ? [rf.vocCat] : rf.scope === "category" ? rf.qa("#rule-cats input:checked").map((i) => i.value) : [],
+    after_days: Math.max(0, parseInt(rf.q("#rule-days").value, 10) || 0),
+    since: rf.q("#rule-since").value || null,
+  };
+};
 async function refreshRulePreview() {
   const rule = ruleFromForm();
   const idx = rf.editing >= 0 ? rf.editing : autoRules.length;
   const list = rf.editing >= 0 ? autoRules.map((r, i) => (i === idx ? rule : r)) : [...autoRules, rule];
-  const n = rule.action === "move" && !rule.dest ? null : await invoke("preview_auto_rule", { rules: list, idx });
-  rf.preview.textContent =
-    n === null ? "Choose a folder first." : `${n} existing file(s) would ${{ move: "move", voc: "be flagged for VoC", hide: "be hidden" }[rule.action] ?? "be added to your raw notes"} when this rule is on.`;
+  const out = rf.q("#rule-preview");
+  rf.q("#rule-actions-hint").classList.toggle("hidden", rule.actions.length > 0);
+  if (!rule.actions.length) return (out.textContent = "");
+  if (rule.actions.includes("move") && !rule.dest) return (out.textContent = "Choose a folder first.");
+  const counts = await invoke("preview_auto_rule", { rules: list, idx });
+  const verb = { move: "move", todo: "get a todo", "log-it": "be added to your raw notes", voc: "be flagged for VoC", hide: "be hidden" };
+  out.textContent = `When this rule is on: ${counts.map(([a, n]) => `${n} existing file(s) would ${verb[a]}`).join("; ")}.`;
 }
-const setDaysLabel = () =>
-  (document.querySelector("#rule-days-label").textContent = rf.action.value === "hide" ? "since the meeting date" : "after conversion (0 = right away)");
-async function openRuleModal(index, presetAction) {
-  const cats = await invoke("get_transcript_categories");
-  const r = index >= 0 ? autoRules[index] : { id: crypto.randomUUID().slice(0, 8), enabled: true, dest: null, mode: "include", categories: [], after_days: 0, since: null, action: presetAction };
-  Object.assign(rf, { editing: index, id: r.id, enabled: r.enabled, destPath: r.dest, since: r.since ?? null });
-  rf.action.value = r.action || "move";
-  rf.existing.checked = index >= 0 && !r.since;
-  rf.existingField.classList.toggle("hidden", rf.action.value !== "log-it");
-  rf.destField.classList.toggle("hidden", rf.action.value !== "move");
-  rf.dest.textContent = r.dest ?? "no folder chosen";
-  rf.mode.value = r.mode;
-  rf.days.value = r.after_days;
+const setDaysLabel = () => (rf.q("#rule-days-label").textContent = ruleActions().includes("hide") ? "since the meeting date" : "after conversion (0 = right away)");
+// Multi-select dropdown: the button shows what is picked; the panel holds the checkbox list.
+const msText = (names, empty) => (names.length ? (names.length <= 2 ? names.join(", ") : `${names[0]} + ${names.length - 1} more`) : empty);
+function syncMode() {
+  const m = rf.q("#rule-mode").value;
+  rf.qa(".mode-card").forEach((b) => {
+    b.classList.toggle("on", b.dataset.mode === m);
+    b.setAttribute("aria-checked", String(b.dataset.mode === m));
+  });
+}
+rf.qa(".mode-card").forEach((b) =>
+  b.addEventListener("click", () => {
+    rf.q("#rule-mode").value = b.dataset.mode;
+    syncMode();
+    rf.q("#rule-mode").dispatchEvent(new Event("change", { bubbles: true }));
+  }),
+);
+function updateRuleSummaries() {
+  const titles = new Map(rf.seriesAll.map((s) => [s.key, s.title]));
+  rf.q("#rule-series-box .ms-text").textContent = msText([...rf.series].map((k) => titles.get(k) ?? k), "Choose series…");
+  rf.q("#rule-cats-box .ms-text").textContent = msText(rf.qa("#rule-cats input:checked").map((i) => i.value), "Choose categories…");
+}
+function closeMs(except) {
+  rf.qa(".ms-panel").forEach((p) => p !== except && p.classList.add("hidden"));
+}
+function renderSeries() {
+  const q = rf.q("#rule-series-q").value.trim().toLowerCase();
+  const known = new Set(rf.seriesAll.map((s) => s.key));
+  const all = [...rf.seriesAll, ...[...rf.series].filter((k) => !known.has(k)).map((k) => ({ key: k, title: k, category: "", count: 0, last: null }))];
+  const rows = all.filter((s) => !q || s.title.toLowerCase().includes(q));
+  rf.q("#rule-series").innerHTML = rows.length
+    ? rows.map((s) => `<label><input type="checkbox" value="${escapeHtml(s.key)}"${rf.series.has(s.key) ? " checked" : ""} /> ${escapeHtml(s.title)} <span class="muted">${s.category ? `${escapeHtml(s.category)} · ` : ""}${s.count ? `${s.count} meetings` : "not seen recently"}${s.last ? ` · last ${escapeHtml(s.last)}` : ""}</span></label>`).join("")
+    : '<span class="muted">No recurring series yet. A series appears once a meeting title has shown up twice.</span>';
+  updateRuleSummaries();
+}
+function syncRuleForm() {
+  const acts = ruleActions();
+  rf.qa(".seg-btn").forEach((b) => {
+    b.classList.toggle("on", b.dataset.scope === rf.scope);
+    b.setAttribute("aria-checked", String(b.dataset.scope === rf.scope));
+  });
+  rf.q("#rule-series-box").classList.toggle("hidden", rf.scope !== "series");
+  const vocLock = acts.includes("voc") && rf.scope === "category";
+  rf.q("#rule-cat-box").classList.toggle("hidden", rf.scope !== "category" || vocLock);
+  rf.q("#rule-dest-line").classList.toggle("hidden", !acts.includes("move"));
+  rf.q("#rule-todo-tag").classList.toggle("hidden", rf.todosOk);
+  rf.q('.rule-action[data-a="todo"] input').disabled = !rf.todosOk;
+  rf.qa(".rule-action").forEach((l) => l.classList.toggle("on", l.querySelector("input").checked));
   setDaysLabel();
-  rf.allCats = cats;
-  rf.vocCat = await invoke("get_voc_category");
-  renderRuleCats(r.categories);
+  if (acts.includes("hide") && !parseInt(rf.q("#rule-days").value, 10)) rf.q("#rule-days").value = 30;
+  // A rule that writes notes or todos must never back-fill history by accident: default "from" to today until the user edits it.
+  if (rf.editing < 0 && !rf.sinceTouched && (acts.includes("todo") || acts.includes("log-it"))) rf.q("#rule-since").value = today();
+}
+async function openRuleModal(index, presetAction) {
+  const [cats, vocCat, series, todo] = await Promise.all([invoke("get_transcript_categories"), invoke("get_voc_category"), invoke("get_transcript_series"), invoke("todos_setup_check").catch(() => null)]);
+  const r = index >= 0 ? autoRules[index] : { id: crypto.randomUUID().slice(0, 8), enabled: true, dest: null, scope: "category", series: [], mode: "include", categories: [], after_days: 0, since: null, actions: presetAction ? [presetAction] : [] };
+  Object.assign(rf, { editing: index, id: r.id, enabled: r.enabled, destPath: r.dest, scope: r.scope === "series" ? "series" : "category", series: new Set(r.series ?? []), seriesAll: series, allCats: cats, vocCat, todosOk: !!todo?.ok, sinceTouched: index >= 0 });
+  rf.qa(".rule-action input").forEach((i) => (i.checked = (r.actions ?? []).includes(i.value)));
+  rf.q("#rule-dest").textContent = r.dest ?? "no folder chosen";
+  rf.q("#rule-mode").value = r.mode;
+  rf.q("#rule-days").value = r.after_days;
+  rf.q("#rule-since").value = r.since ?? "";
+  rf.q("#rule-series-q").value = "";
+  rf.q("#rule-cats").innerHTML = cats.map((c) => `<label><input type="checkbox" value="${escapeHtml(c)}"${(r.categories ?? []).includes(c) ? " checked" : ""} /> ${escapeHtml(c)}</label>`).join("");
+  renderSeries();
+  closeMs();
+  syncRuleForm();
+  syncMode();
+  updateRuleSummaries();
   ruleModal.classList.remove("hidden");
   refreshRulePreview();
-}
-// A VoC rule can only target the VoC category, so there is nothing to choose and the whole picker is hidden.
-function renderRuleCats(checked) {
-  const voc = rf.action.value === "voc";
-  if (voc) rf.mode.value = "include";
-  rf.mode.parentElement.classList.toggle("hidden", voc);
-  rf.cats.classList.toggle("hidden", voc); // one VoC category: nothing to choose (checked box stays in the DOM for the save)
-  rf.cats.innerHTML = (voc ? [rf.vocCat] : rf.allCats)
-    .map((c) => `<label><input type="checkbox" value="${escapeHtml(c)}"${voc || checked.includes(c) ? " checked" : ""} /> ${escapeHtml(c)}</label>`)
-    .join("");
 }
 const closeRuleModal = () => ruleModal.classList.add("hidden");
 document.querySelector("#add-rule-btn").addEventListener("click", () => openRuleModal(-1));
 document.querySelector("#rule-cancel").addEventListener("click", closeRuleModal);
 ruleModal.addEventListener("click", (e) => e.target === ruleModal && closeRuleModal());
 document.addEventListener("keydown", (e) => e.key === "Escape" && closeRuleModal());
-document.querySelector("#rule-dest-btn").addEventListener("click", async () => {
+document.querySelector("#rule-dest-btn").addEventListener("click", async (e) => {
+  e.preventDefault();
   const dest = await openDialog({ directory: true, multiple: false });
   if (!dest) return;
   rf.destPath = dest;
-  rf.dest.textContent = dest;
+  rf.q("#rule-dest").textContent = dest;
   refreshRulePreview();
 });
-rf.action.addEventListener("change", () => {
-  renderRuleCats([...rf.cats.querySelectorAll("input:checked")].map((i) => i.value));
-  rf.destField.classList.toggle("hidden", rf.action.value !== "move");
-  rf.existingField.classList.toggle("hidden", rf.action.value !== "log-it");
-  if (rf.action.value === "hide" && !parseInt(rf.days.value, 10)) rf.days.value = 30;
-  setDaysLabel();
+rf.q("#rule-since").addEventListener("input", () => (rf.sinceTouched = true));
+rf.q("#rule-series-q").addEventListener("input", renderSeries);
+rf.qa(".seg-btn").forEach((b) => b.addEventListener("click", () => ((rf.scope = b.dataset.scope), syncRuleForm(), refreshRulePreview())));
+rf.qa(".ms-btn").forEach((b) =>
+  b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const panel = b.nextElementSibling;
+    closeMs(panel);
+    panel.classList.toggle("hidden");
+  }),
+);
+ruleModal.addEventListener("click", (e) => e.target.closest(".ms") || closeMs());
+rf.q("#rule-series").addEventListener("change", (e) => {
+  e.target.checked ? rf.series.add(e.target.value) : rf.series.delete(e.target.value);
+  updateRuleSummaries();
   refreshRulePreview();
 });
-[rf.mode, rf.days, rf.cats, rf.existing].forEach((el) => el.addEventListener("change", refreshRulePreview));
+ruleModal.addEventListener("change", (e) => {
+  if (e.target.closest("#rule-series")) return;
+  updateRuleSummaries();
+  syncRuleForm();
+  refreshRulePreview();
+});
 document.querySelector("#rule-save").addEventListener("click", async () => {
   const rule = ruleFromForm();
   const warn = (m) => messageDialog(m, { title: "Can't save rule", kind: "warning" });
-  if (rule.action === "move" && !rule.dest) return warn("Choose a destination folder first.");
-  if (rule.action === "log-it" && !(await invoke("get_config")).raw_path) return warn("Choose your raw folder in Settings first.");
-  if (!rule.categories.length && rule.mode === "include") return warn("Tick at least one category, or switch to \"Everything except these categories\".");
+  if (!rule.actions.length) return warn("Tick at least one action.");
+  if (rule.actions.includes("move") && !rule.dest) return warn("Choose a destination folder first.");
+  if (rule.actions.includes("log-it") && !(await invoke("get_config")).raw_path) return warn("Choose your raw folder in Settings first.");
+  if (rule.scope === "series" && !rule.series.length) return warn("Tick at least one series.");
+  if (rule.scope === "category" && !rule.categories.length && rule.mode === "include") return warn("Tick at least one category, or switch to \"Everything except these categories\".");
   const rules = [...autoRules];
   if (rf.editing >= 0) rules[rf.editing] = rule;
   else rules.push(rule);
@@ -762,16 +834,21 @@ document.querySelector("#rule-save").addEventListener("click", async () => {
   }
 });
 
+// One sentence per rule: scope chip, what it matches, then an action chip per action.
 function renderAutoRules() {
   const list = document.querySelector("#auto-rules-list");
   list.innerHTML = autoRules.length ? "" : '<p class="hint muted">No rules yet.</p>';
   autoRules.forEach((r, i) => {
-    const what = r.mode === "exclude" ? `everything except ${r.categories.join(", ") || "nothing"}` : r.categories.join(", ");
+    const series = r.scope === "series";
+    const names = series ? r.series : r.categories;
+    const what = series ? names.join(", ") : r.mode === "exclude" ? `everything except ${names.join(", ") || "nothing"}` : names.join(", ");
+    const chips = (r.actions ?? []).map((a) => `<span class="rule-chip">${ACTIONS[a] ?? escapeHtml(a)}</span>`).join(" ");
+    const meta = [r.dest && r.actions?.includes("move") ? `to ${escapeHtml(r.dest)}` : "", r.after_days ? `${r.actions?.includes("hide") ? "older than" : "after"} ${r.after_days} d` : "", r.since ? `from ${escapeHtml(r.since)}` : ""].filter(Boolean).join(" · ");
     const row = document.createElement("div");
     row.className = "auto-rule-row";
     row.innerHTML = `
       <input type="checkbox" class="rule-on" aria-label="Enabled"${r.enabled ? " checked" : ""} />
-      <span class="auto-rule-text">${r.action === "voc" ? `<strong>Flag for VoC</strong> ${escapeHtml(what)}` : r.action === "log-it" ? `<strong>Add to Second Brain</strong> ${escapeHtml(what)}` : r.action === "hide" ? `<strong>Hide</strong> ${escapeHtml(what)}` : `<strong>Move</strong> ${escapeHtml(what)} → <span class="muted">${escapeHtml(r.dest ?? "")}</span>`}${r.after_days ? ` · ${r.action === "hide" ? "older than" : "after"} ${r.after_days} d` : ""}</span>
+      <span class="auto-rule-text"><span class="rule-chip rule-scope">${series ? "Series" : "Category"}</span> ${escapeHtml(what)} → ${chips}${meta ? `<br /><span class="muted">${meta}</span>` : ""}</span>
       <button class="topbar-btn rule-edit">Edit</button>
       <button class="topbar-btn rule-del">Delete</button>`;
     row.querySelector(".rule-on").addEventListener("change", (e) => saveRules(autoRules.map((x, j) => (j === i ? { ...x, enabled: e.target.checked } : x))));
@@ -1969,7 +2046,7 @@ document.querySelector("#search-btn").addEventListener("click", showSearchView);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") toggleMenu(false);
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !hasVault) return;
-  const views = { search: showSearchView, transcripts: showTranscriptsView, skills: showSkillsView, map: showMapView, onedrive: showOneDriveView, pipeline: showPipelineView, subscribers: showSubscribersView, todos: showTodosView, settings: showSettingsView };
+  const views = { search: showSearchView, transcripts: showTranscriptsView, skills: showSkillsView, map: showMapView, onedrive: showOneDriveView, doctor: showDoctorView, pipeline: showPipelineView, subscribers: showSubscribersView, todos: showTodosView, settings: showSettingsView };
   const go = views[NAV_KEYS[e.key]];
   if (!go) return;
   e.preventDefault();
@@ -1996,9 +2073,9 @@ function renderSkillsBadge(drift) {
   skillsUpdateBanner.classList.toggle("hidden", !isDrifted);
 }
 
-// The ☰ dot means "something needs you": skill-plugin drift or a OneDrive problem.
+// The ☰ dot means "something needs you": skill-plugin drift, a OneDrive problem or a red Doctor finding.
 function syncMenuDot() {
-  const od = onedriveWorst() === "red";
+  const od = onedriveWorst() === "red" || doctorWorst() === "red";
   document.querySelector("#menu-dot").classList.toggle("hidden", !(pluginDrift.length > 0 || od));
 }
 
@@ -2097,6 +2174,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   checkPluginDrift();
   refreshCleanupBanner();
   initOneDrive({ invoke, listen, toast, showView, syncMenuDot, getVersion });
+  initDoctor({ invoke, toast, showView, syncMenuDot, openClaude: launchClaudeCommand, getVersion });
   document.querySelector("#pipeline-badge").addEventListener("click", showPipelineView);
   initSubscribers({ invoke, showView, toggleMenu, notifyError, openSettings: showSettingsView, openRecord: (id) => openInViewer(null, "subscribers", { subscriberId: id }) });
   document.querySelector("#subscribers-btn").addEventListener("click", showSubscribersView);
