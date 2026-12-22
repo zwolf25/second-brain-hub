@@ -230,7 +230,7 @@ export function pipelineBadgeCount(status) {
     + compActionCount(status.competitors_added, status.competitors_watch);
 }
 
-// ---- Market Intel Competitive tab (0.21.3). Sections: Landscape map, Primary, Other (added mixed in), Watching.
+// ---- Market Intel Competitive tab (0.21.3). Sections: Landscape map (global, then EMEA), Primary, Other (added mixed in), Watching.
 // The vault's intel-staleness.json supplies competitors_added / competitors_watch; both default to empty.
 export const compName = (outputName) => String(outputName).replace(/^Battlecard:\s*/, "");
 
@@ -268,8 +268,8 @@ export function compTabCount(outputs = [], added = [], watch = []) {
 // Added competitors sit in Other, after the stale rows and before the current ones.
 export function compSections(outputs = [], { profiles = {}, added = [], watch = [] } = {}) {
   const items = outputs.map((o) => ({ o, profile: profileFor(profiles, o.name) }));
-  const map = items.filter((x) => x.o.name === "Landscape map");
-  const cards = items.filter((x) => x.o.name !== "Landscape map");
+  const map = items.filter((x) => x.o.name.startsWith("Landscape map"));
+  const cards = items.filter((x) => !x.o.name.startsWith("Landscape map"));
   const primary = cards.filter((x) => x.profile?.primary);
   const rest = cards.filter((x) => !x.profile?.primary);
   const other = [...rest.filter((x) => x.o.stale), ...added.map((a) => ({ added: a })), ...rest.filter((x) => !x.o.stale)];

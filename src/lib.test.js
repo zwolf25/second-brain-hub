@@ -208,6 +208,7 @@ test("competitorLine shows not stated for missing values and nothing without a p
 test("compSections: map on top, primary split out, added mixed into Other after stale rows, watching last", () => {
   const outs = [
     { name: "Landscape map", stale: false },
+    { name: "Landscape map (EMEA)", stale: true },
     { name: "Battlecard: Limble", stale: false },
     { name: "Battlecard: Infraspeak", stale: true },
     { name: "Battlecard: fexa", stale: true },
@@ -216,7 +217,7 @@ test("compSections: map on top, primary split out, added mixed into Other after 
   const added = [{ name: "Facility Pilot", date: "2026-11-27", queued: 1 }];
   const watch = [{ name: "Umbrava", meets_add_criterion: false }, { name: "JobLogic", meets_add_criterion: true }];
   const s = compSections(outs, { profiles, added, watch });
-  assert.deepEqual(s.map.map((x) => x.o.name), ["Landscape map"]);
+  assert.deepEqual(s.map.map((x) => x.o.name), ["Landscape map", "Landscape map (EMEA)"]);
   assert.deepEqual(s.primary.map((x) => x.profile.name), ["Fexa"]);
   assert.deepEqual(s.other.map((x) => x.o?.name ?? x.added.name), ["Battlecard: Infraspeak", "Facility Pilot", "Battlecard: Limble"]);
   assert.deepEqual(s.watching.map((w) => w.name), ["JobLogic", "Umbrava"]);

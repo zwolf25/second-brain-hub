@@ -135,6 +135,8 @@ fn output_file(root: &Path, name: &str) -> Option<std::path::PathBuf> {
     let rel = match name {
         "Win/Loss/Churn report" => "win-loss/report/win-loss-report.md".to_string(),
         "Landscape map" => "competitors/landscape-map/landscape-map.md".to_string(),
+        "Win/Loss/Churn report (EMEA)" => "win-loss/report/emea/win-loss-report-emea.md".to_string(),
+        "Landscape map (EMEA)" => "competitors/landscape-map-emea/landscape-map.md".to_string(),
         _ => match (name.strip_prefix("PMD: "), name.strip_prefix("Battlecard: ")) {
             (Some(slug), _) if !slug.contains('/') => format!("pmds/{slug}/PMD.md"),
             (_, Some(c)) if !c.contains('/') => format!("competitors/{c}/battlecard.md"),
@@ -378,15 +380,17 @@ mod tests {
             std::fs::create_dir_all(p.parent().unwrap()).unwrap();
             std::fs::write(p, body).unwrap();
         };
-        w("_status/intel-staleness.json", r#"{"outputs":[{"name":"PMD: easypay"},{"name":"PMD: ghost"},{"name":"Battlecard: Corrigo"},{"name":"Win/Loss/Churn report"},{"name":"Landscape map"}]}"#);
+        w("_status/intel-staleness.json", r#"{"outputs":[{"name":"PMD: easypay"},{"name":"PMD: ghost"},{"name":"Battlecard: Corrigo"},{"name":"Win/Loss/Churn report"},{"name":"Win/Loss/Churn report (EMEA)"},{"name":"Landscape map"},{"name":"Landscape map (EMEA)"}]}"#);
         w("pmds/easypay/PMD.md", "x");
         w("competitors/Corrigo/battlecard.md", "x");
         w("win-loss/report/win-loss-report.md", "x");
+        w("win-loss/report/emea/win-loss-report-emea.md", "x");
+        w("competitors/landscape-map-emea/landscape-map.md", "x");
         w("pmds/_assignments.json", r#"{"source_modified":"2026-11-20","pmds":{"easypay":{"pm":["Lisa Pei"],"pmm":["Kaycie Kaeding"],"check":true}}}"#);
         let p = load(d.path());
         let mut names: Vec<_> = p.paths.keys().cloned().collect();
         names.sort();
-        assert_eq!(names, ["Battlecard: Corrigo", "PMD: easypay", "Win/Loss/Churn report"]);
+        assert_eq!(names, ["Battlecard: Corrigo", "Landscape map (EMEA)", "PMD: easypay", "Win/Loss/Churn report", "Win/Loss/Churn report (EMEA)"]);
         assert_eq!(p.assignments["easypay"].pm, ["Lisa Pei"]);
         assert!(p.assignments["easypay"].check);
         assert_eq!(p.assignments_as_of, "2026-11-20");

@@ -1,1 +1,1 @@
-Doctor cards no longer repeat a step right above the button that does the same thing, and the page gets a more consistent look (shadows, text sizes, checkbox labels). Apple Silicon builds now use a steadier build machine.
+Market Intel now shows an EMEA landscape map and an EMEA win/loss report next to the global ones, with their own staleness flags and Open buttons.
