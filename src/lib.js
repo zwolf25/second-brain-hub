@@ -41,6 +41,7 @@ export function onedriveDetails(status, version = "", lastRestart = "") {
   const lines = [`Second Brain Hub ${version} OneDrive details (${status.platform}), ${new Date(status.checked_at * 1000).toISOString()}`];
   for (const c of status.checks) lines.push(`${{ g: "OK", y: "WARN", r: "FAIL", x: "n/a" }[c.state]}: ${c.label}`);
   for (const i of status.issues) lines.push(`[${i.severity}] ${i.code}: ${i.title}`);
+  for (const f of status.facts ?? []) lines.push(f);
   if (lastRestart) lines.push(lastRestart);
   return lines.join("\n");
 }

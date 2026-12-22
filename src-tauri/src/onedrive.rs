@@ -78,6 +78,8 @@ pub struct Status {
     pub limited: bool,
     pub checked_at: u64,
     pub platform: &'static str,
+    /// Plain lines for "Copy details" only (process load, upload-test revisions); empty off macOS. Never shown as cards.
+    pub facts: Vec<String>,
 }
 
 fn issue(code: &'static str, severity: &'static str, title: &str, detail: &str, steps: Vec<String>) -> Issue {
@@ -165,7 +167,7 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
             "pending",
             "yellow",
             &format!("{n} item(s) waiting to sync"),
-            "OneDrive has changes it has not finished syncing. This usually clears on its own.",
+            "OneDrive has changes it has not finished syncing. This usually clears on its own. This is only the changes OneDrive has postponed: a zero here does not mean everything is synced, and the OneDrive icon shows the full count of files still waiting.",
             vec![
                 "Wait about 15 minutes, then press Refresh.".into(),
                 format!("If it stays, click the OneDrive icon in the {place} and look for \"Syncing paused\" or \"Storage full\"."),
@@ -231,7 +233,7 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
     } else {
         "ok"
     };
-    Status { worst, issues, checks, limited: i.limited, checked_at: now, platform: std::env::consts::OS }
+    Status { worst, issues, checks, limited: i.limited, checked_at: now, platform: std::env::consts::OS, facts: vec![] }
 }
 
 /// Pure canary state machine. `age` = seconds since the canary file was written, `expected` = the
@@ -392,10 +394,10 @@ fn canary_dir(root: &Path, inbox: Option<&Path>) -> Option<PathBuf> {
 
 /// Writes/reads the canary in the user's private canary folder. Returns the state; never raises.
 #[cfg(target_os = "macos")]
-fn probe_canary(vault: Option<&Path>, inbox: Option<&Path>, db: Option<&Path>) -> Canary {
+fn probe_canary(vault: Option<&Path>, inbox: Option<&Path>, db: Option<&Path>) -> (Canary, Option<String>) {
     let cloud = crate::config::dirs_home().map(|h| h.join("Library/CloudStorage"));
     let (Some(dir), Some(db)) = (cloud.and_then(|c| private_root(&c, vault)).and_then(|r| canary_dir(&r, inbox)), db) else {
-        return Canary::Unavailable;
+        return (Canary::Unavailable, None);
     };
     let file = dir.join(CANARY_NAME);
     let now = now_secs();
@@ -409,10 +411,30 @@ fn probe_canary(vault: Option<&Path>, inbox: Option<&Path>, db: Option<&Path>) -
     };
     let current = canary_revision(db, CANARY_DIR);
     let (state, rewrite) = canary_state(age, expected, current);
+    let fact = fact_canary(age, expected, current);
     if rewrite {
         let _ = std::fs::write(&file, format!("{now} {}\n", current.unwrap_or(0) + 1));
     }
-    state
+    (state, Some(fact))
+}
+
+/// Pure: the upload-test numbers a person needs to see why it is red (expected 1918, server has 1917).
+fn fact_canary(age: Option<u64>, expected: Option<i64>, current: Option<i64>) -> String {
+    let n = |v: Option<i64>| v.map_or("unreadable".to_string(), |x| x.to_string());
+    let a = age.map_or("just written".to_string(), |s| format!("written {} min ago", s / 60));
+    format!("Upload test: {a}, expects server revision {}, server has {}", n(expected), n(current))
+}
+
+/// One process line for "Copy details": pid, CPU and uptime. None when it is not running or `ps` can't read it.
+#[cfg(target_os = "macos")]
+fn fact_process(label: &str, name: &str) -> String {
+    let line = || -> Option<String> {
+        let pid = run("pgrep", &["-x", name])?.lines().next()?.trim().to_string();
+        let out = run("ps", &["-o", "%cpu=,etime=", "-p", &pid])?;
+        let mut p = out.split_whitespace();
+        Some(format!("pid {pid}, cpu {}%, up {}", p.next()?, p.next()?))
+    };
+    format!("{label}: {}", line().unwrap_or_else(|| "not running".into()))
 }
 
 /// Gathers inputs from this machine. `vault` = configured wikis folder, `inbox` = the user's own inbox folder.
@@ -445,13 +467,16 @@ pub fn probe(vault: Option<&Path>, inbox: Option<&Path>) -> Status {
         .is_some_and(|p| dir_nonempty(&p));
 
     #[cfg(target_os = "macos")]
-    let (pending, canary, limited) = if running && signed_in {
+    let (pending, canary, limited, canary_fact) = if running && signed_in {
         match sync_db() {
-            Some(db) => (pending_count(&db), probe_canary(vault, inbox, Some(&db)), false),
-            None => (None, Canary::Blind, false),
+            Some(db) => {
+                let (c, fact) = probe_canary(vault, inbox, Some(&db));
+                (pending_count(&db), c, false, fact)
+            }
+            None => (None, Canary::Blind, false, None),
         }
     } else {
-        (Some(0), Canary::Unavailable, false)
+        (Some(0), Canary::Unavailable, false, None)
     };
     #[cfg(not(target_os = "macos"))]
     let (pending, canary, limited) = {
@@ -464,7 +489,16 @@ pub fn probe(vault: Option<&Path>, inbox: Option<&Path>) -> Status {
     let mut inputs = Inputs { running, signed_in, folder_ok, pending, stuck_mins, canary, limited };
     #[cfg(debug_assertions)]
     debug_force(&mut inputs);
-    evaluate(&inputs, now_secs())
+    #[allow(unused_mut)]
+    let mut status = evaluate(&inputs, now_secs());
+    #[cfg(target_os = "macos")]
+    {
+        status.facts.push(fact_process("OneDrive app", "OneDrive"));
+        status.facts.push(fact_process("Sync service", "OneDrive Sync Service"));
+        status.facts.extend(canary_fact);
+        status.facts.push(format!("Postponed changes (partial, not the icon's file count): {}", pending.map_or("unreadable".to_string(), |n| n.to_string())));
+    }
+    status
 }
 
 /// Debug builds only (compiled out of releases): the first word in `<tmp>/hub-onedrive-force` forces a
@@ -514,9 +548,12 @@ pub fn open_app() -> Result<(), String> {
 
 const RESTART_WAIT_SECS: u32 = 30;
 
-/// Pure restart sequence: ask to quit, wait until stopped, reopen, wait until back. Never force-quits.
+/// Pure restart sequence: ask to quit, wait until stopped, reopen, wait until back. `force` runs only if the
+/// quit request was ignored (a hung process cannot answer it, seen live with a SIGSTOPped service); the
+/// user's click on Restart is the consent, and the background probe never calls this.
 fn restart_with(
     quit: impl FnOnce(),
+    force: impl FnOnce(),
     mut running: impl FnMut() -> bool,
     open: impl FnOnce() -> Result<(), String>,
     mut wait: impl FnMut(),
@@ -532,7 +569,10 @@ fn restart_with(
         })
     };
     if !until(false) {
-        return Err(format!("OneDrive did not quit. Quit it from its cloud icon in the {ICON_PLACE}, then open it from {OPEN_PLACE}."));
+        force();
+        if !until(false) {
+            return Err(format!("OneDrive did not quit. Quit it from its cloud icon in the {ICON_PLACE}, then open it from {OPEN_PLACE}."));
+        }
     }
     open()?;
     if !until(true) {
@@ -552,6 +592,14 @@ pub fn restart_app() -> Result<(), String> {
     restart_with(
         || {
             run("osascript", &["-l", "JavaScript", "-e", QUIT]);
+        },
+        // Quit request ignored after 30 s. SIGTERM first; the sync service handles it and a stopped one ignores
+        // it (both seen live), so SIGKILL follows. Exact names only: the File Provider and everything else stay.
+        || {
+            let names = ["OneDrive", "OneDrive Sync Service"];
+            names.iter().for_each(|n| drop(run("pkill", &["-TERM", "-x", n])));
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            names.iter().for_each(|n| drop(run("pkill", &["-KILL", "-x", n])));
         },
         // After reopening, only the sync service proves OneDrive is back.
         move || {
@@ -591,6 +639,7 @@ pub fn restart_app() -> Result<(), String> {
         || {
             run(&path, &["/shutdown"]);
         },
+        || {}, // no force step on Windows (unverified there)
         is_running,
         || {
             Command::new(&exe)
@@ -628,7 +677,7 @@ mod tests {
             let mut it = states.iter().copied();
             let last = *states.last().unwrap();
             let opened = std::cell::Cell::new(false);
-            let r = restart_with(|| {}, || it.next().unwrap_or(last), || { opened.set(true); Ok(()) }, || {});
+            let r = restart_with(|| {}, || {}, || it.next().unwrap_or(last), || { opened.set(true); Ok(()) }, || {});
             (r, opened.get())
         };
         assert_eq!(run_case(&[true, false, false, true]), (Ok(()), true));
@@ -636,8 +685,31 @@ mod tests {
         assert!(r.unwrap_err().contains("did not quit") && !opened);
         let (r, opened) = run_case(&[false]);
         assert!(r.unwrap_err().contains("did not come back") && opened);
-        let r = restart_with(|| {}, || false, || Err("no".into()), || {});
+        let r = restart_with(|| {}, || {}, || false, || Err("no".into()), || {});
         assert_eq!(r, Err("no".into()));
+    }
+
+    #[test]
+    fn canary_fact_shows_both_revisions_and_survives_unreadable_ones() {
+        assert_eq!(
+            fact_canary(Some(840), Some(1918), Some(1917)),
+            "Upload test: written 14 min ago, expects server revision 1918, server has 1917"
+        );
+        assert_eq!(fact_canary(None, None, None), "Upload test: just written, expects server revision unreadable, server has unreadable");
+    }
+
+    #[test]
+    fn restart_forces_only_when_the_quit_request_is_ignored() {
+        // `stays_up` = the process survives the quit request; `force_works` = the force step stops it.
+        let case = |stays_up: bool, force_works: bool| {
+            let (forced, opened) = (std::cell::Cell::new(false), std::cell::Cell::new(false));
+            let running = || opened.get() || (stays_up && !(forced.get() && force_works));
+            let r = restart_with(|| {}, || forced.set(true), running, || { opened.set(true); Ok(()) }, || {});
+            (r.is_ok(), forced.get())
+        };
+        assert_eq!(case(false, false), (true, false)); // quit worked: nothing is force-stopped
+        assert_eq!(case(true, true), (true, true)); // quit ignored, force stops it, restart completes
+        assert_eq!(case(true, false), (false, true)); // force did not help: reported, never reopened
     }
 
     #[test]

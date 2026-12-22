@@ -90,6 +90,9 @@
     --info-fg: #a9c1ff;
     --overlay: rgba(30, 30, 30, 0.85);
     --scrim: rgba(0, 0, 0, 0.55);
+    --line-menu: #3a3f58;
+    --mark-bg: #5c4f00;
+    --mark-fg: #fff3a3;
     --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 10px 32px rgba(0, 0, 0, 0.6);
@@ -1173,16 +1176,13 @@ body.refreshing main > section:not(.hidden) { opacity: 0.5; transition: opacity 
 @media (prefers-color-scheme: dark) {
   .linklike {
     background: none;
-    
   }
 }
 
 @media (prefers-color-scheme: dark) {
   input,
   button {
-    
-    
-    color: #f0f0f0;
+    color: var(--text);
   }
 
   .skill-run-btn:hover {
@@ -1192,9 +1192,7 @@ body.refreshing main > section:not(.hidden) { opacity: 0.5; transition: opacity 
   }
 
   .topbar-btn {
-    
-    
-    color: #f0f0f0;
+    color: var(--text);
   }
 }
 
@@ -1296,8 +1294,7 @@ body.refreshing main > section:not(.hidden) { opacity: 0.5; transition: opacity 
 @media (prefers-color-scheme: dark) {
   .modal,
   .row-menu {
-    
-    border-color: #3a3f58;
+    border-color: var(--line-menu);
   }
 }
 
@@ -1598,7 +1595,7 @@ label.transcripts-toggle {
 }
 
 @media (prefers-color-scheme: dark) {
-  .result-snippet b { background: #5c4f00; color: #fff3a3; }
+  .result-snippet b { background: var(--mark-bg); color: var(--mark-fg); }
 }
 
 .pl-vh b { white-space: nowrap; flex: none; }

@@ -77,6 +77,13 @@ test("onedriveDetails: lists checks and issues for pasting", () => {
   assert.match(onedriveDetails(odStatus("red", []), "1", "Restart OneDrive: failed: boom"), /failed: boom$/);
 });
 
+test("onedriveDetails: facts print before the restart result, and an old status without facts still works", () => {
+  const facts = ["Sync service: pid 7, cpu 80.0%, up 2-14:50:11", "Upload test: written 14 min ago, expects server revision 1918, server has 1917"];
+  const t = onedriveDetails(odStatus("red", [], { facts }), "1", "Restart OneDrive: finished without error");
+  assert.match(t, /Sync service: pid 7, cpu 80\.0%[\s\S]*server has 1917[\s\S]*finished without error$/);
+  assert.doesNotMatch(onedriveDetails(odStatus("ok", []), "1"), /Upload test/);
+});
+
 test("pipelineTabs: three tabs, stale first, most new evidence first", () => {
   const o = [
     { name: "PMD: A", stale: false, new_upstream: 0 }, { name: "PMD: B", stale: true, new_upstream: 2 }, { name: "PMD: C", stale: true, new_upstream: 5 },

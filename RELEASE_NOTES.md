@@ -1,1 +1,1 @@
-Market Intel now shows an EMEA landscape map and an EMEA win/loss report next to the global ones, with their own staleness flags and Open buttons.
+Restart OneDrive now works even when OneDrive's sync service is frozen, and "Copy details for Zac" shows more about what OneDrive is doing. The "waiting to sync" card now says it counts only part of what is waiting.
