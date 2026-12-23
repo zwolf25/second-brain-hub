@@ -242,7 +242,6 @@ mod tests {
         assert!(set_enabled(v.path(), h.path(), never, "opt-p", false).unwrap_err().contains("`claude` command was not found"));
     }
 
-    #[cfg(unix)]
     #[test]
     fn a_missing_claude_command_gives_the_manual_command() {
         let (v, h) = setup(None, Some(r#"{"plugins":{"core-p@sc-pm-skills":[{}],"opt-p@sc-pm-skills":[{}]}}"#));
@@ -250,6 +249,7 @@ mod tests {
         assert!(e.contains("not found") && e.contains("claude plugin disable opt-p@sc-pm-skills"), "{e}");
     }
 
+    #[cfg(unix)]
     #[test]
     fn runs_the_cli_then_rereads_state_and_shows_failures() {
         let (v, h) = setup(None, Some(r#"{"plugins":{"core-p@sc-pm-skills":[{}],"opt-p@sc-pm-skills":[{}]}}"#));
