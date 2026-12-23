@@ -2593,7 +2593,7 @@ function proofSeenUpdate() {
 }
 function proofScaleCard() {
   const scale = Object.entries(PROOF_LABELS).sort((a, b) => b[0] - a[0]).map(([p, l]) => `<div class="pl-sr"><span class="pl-tag ${proofTag(+p)}">${p} · ${l}</span><span>${escapeHtml(PROOF_RULES[p][0])}</span><span class="muted">${escapeHtml(PROOF_RULES[p][1])}</span></div>`).join("");
-  return `<div class="od-card pl-scale"><div class="pl-scale-h"><b>How proof gaps are scored</b><span class="muted">A PMD's total is the sum of its pillar points. A module with no fresh story adds 3.</span></div>${scale}<div class="muted">Benefit claims with no measured result are counted next to the total, not scored. Tier only breaks ties. The Hollow rule reads result text for words like estimate and projected, so a few scores may be one level off.</div>`;
+  return `<div class="od-card pl-scale"><div class="pl-scale-h"><b>How proof gaps are scored</b><span class="muted">A PMD's total is the sum of its pillar points. A module with no fresh story adds 3.</span><button type="button" class="topbar-btn icon-btn pl-scale-x" data-pscale="1" aria-label="Close" title="Close (Esc)">×</button></div>${scale}<div class="muted">Benefit claims with no measured result are counted next to the total, not scored. Tier only breaks ties. The Hollow rule reads result text for words like estimate and projected, so a few scores may be one level off.</div>`;
 }
 function proofSummary() {
   if (!plProof?.candidates?.length) return "";
@@ -2681,6 +2681,7 @@ function renderProof() {
     return `<div class="pl-vrow" data-pk="${k}"><div class="pl-vr"><span class="pl-tag ${proofTag(c.worst)}">${c.total} pts</span><div data-popen="${k}" class="pl-vmain"><b>${open ? "▾" : "▸"} ${escapeHtml(c.module)}</b> ${flag}<div class="muted">${escapeHtml(proofGapLine(c))} · ${c.validate.length} to validate${c.addon ? `, ${c.discover.length} to discover` : ""}${c.expected_only_benefits ? ` · ${c.expected_only_benefits} benefit claim${c.expected_only_benefits > 1 ? "s" : ""} unmeasured` : ""}</div></div><div>${own}</div><div>${act}</div></div>${open ? proofDetail(c) : ""}</div>`;
   }).join("") + (plMore.proof && list.length > 60 ? `<div class="muted">Showing the top 60 of ${list.length}. Search to narrow.</div>` : "") + showMore("proof", Math.min(list.length, 60)) || `<div class="muted">No PMDs match.</div>`;
 }
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && plScale) { plScale = false; renderPipeline(); } });
 async function setProofMarker(key, kind, value) {
   await invoke("set_voc_marker", { key, kind, value, source: "proof" }).catch((e) => notifyError(`Couldn't save: ${e}`));
   await loadPipeline();

@@ -1605,6 +1605,7 @@ label.transcripts-toggle {
 .pl-showmore { padding: 0.4em 0 0.2em; font-size: var(--fs-sm); }
 .pl-showmore a { color: var(--accent-text); cursor: pointer; text-decoration: underline; }
 .pl-scale-h { display: flex; gap: 0.8em; align-items: baseline; flex-wrap: wrap; margin-bottom: 0.3em; }
+.pl-scale-x { margin-left: auto; align-self: flex-start; }
 .pl-sr { display: grid; grid-template-columns: 8.5em minmax(0, 1.6fr) minmax(0, 1fr); gap: 0.8em; align-items: center; padding: 0.25em 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
 .pl-sr .pl-tag { justify-self: start; white-space: nowrap; }
 
