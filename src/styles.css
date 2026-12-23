@@ -311,15 +311,21 @@ body {
   color: inherit;
 }
 
-.filter-apply {
-  flex: 1;
+.filter-apply { flex: 1; }
+
+/* One filled primary button for every dialog/panel action. */
+.topbar-btn.primary,
+.filter-apply,
+.doctor-primary {
   background: var(--accent-fill);
   border-color: var(--accent-fill);
   color: var(--on-accent);
   font-weight: 600;
 }
 
-.filter-apply:hover {
+.topbar-btn.primary:hover,
+.filter-apply:hover,
+.doctor-primary:hover {
   background: var(--accent-fill-hover);
 }
 
@@ -479,21 +485,7 @@ body {
   cursor: pointer;
   position: relative;
 }
-.result-open {
-  position: absolute;
-  top: 0.6em;
-  right: 1.2em;
-  height: 26px;
-  padding: 0 0.75em;
-  font-size: var(--fs-sm);
-  border-radius: 6px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  font-family: inherit;
-}
-.result-open:hover { background: var(--hover); }
+.result-open { position: absolute; top: 0.6em; right: 1.2em; height: 26px; }
 .result-title { padding-right: 5em; }
 
 .result:hover,
@@ -649,9 +641,8 @@ button:hover {
   font-size: var(--fs-base);
 }
 
-.skill-run-btn {
-  height: 26px;
-  padding: 0 0.75em;
+.skill-run-btn,
+.show-all-btn {
   font-size: var(--fs-sm);
   border-radius: 6px;
   border: 1px solid var(--line-strong);
@@ -660,10 +651,13 @@ button:hover {
   font-family: inherit;
   color: var(--accent-text);
   font-weight: 600;
-  flex: none;
 }
 
-.skill-run-btn:hover {
+.skill-run-btn { height: 26px; padding: 0 0.75em; flex: none; }
+.show-all-btn { padding: 0.5em 1.2em; }
+
+.skill-run-btn:hover,
+.show-all-btn:hover {
   background: var(--accent-fill);
   border-color: var(--accent-fill);
   color: var(--on-accent);
@@ -672,24 +666,6 @@ button:hover {
 .show-all-row {
   padding: 0.9em 0 0.4em;
   text-align: center;
-}
-
-.show-all-btn {
-  padding: 0.5em 1.2em;
-  font-size: var(--fs-sm);
-  border-radius: 6px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  cursor: pointer;
-  font-family: inherit;
-  color: var(--accent-text);
-  font-weight: 600;
-}
-
-.show-all-btn:hover {
-  background: var(--accent-fill);
-  border-color: var(--accent-fill);
-  color: var(--on-accent);
 }
 
 .skill-plugin {
@@ -1201,12 +1177,6 @@ body.refreshing main > section:not(.hidden) { opacity: 0.5; transition: opacity 
   input,
   button {
     color: var(--text);
-  }
-
-  .skill-run-btn:hover {
-    background: var(--accent-fill);
-    border-color: var(--accent-fill);
-    color: var(--on-accent);
   }
 
   .topbar-btn {
@@ -1784,7 +1754,6 @@ label.transcripts-toggle {
 .result-section { font-size: var(--fs-sm); opacity: 0.7; margin: 2px 0; }
 
 /* Doctor page */
-.doctor-primary { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
 .doctor-banner { display: flex; gap: 1em; align-items: center; border-radius: 12px; padding: 1em 1.2em; margin-bottom: 0.9em; }
 .doctor-banner.red { background: var(--red-bg); color: var(--red-fg); }
 .doctor-banner.yellow { background: var(--warn-bg); color: var(--warn-fg); }

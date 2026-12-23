@@ -1958,7 +1958,7 @@ async function runSearch() {
     li.className = "result";
     const isNew = !query && sinceSeen && r.updated && r.updated > sinceSeen;
     li.innerHTML = `
-      <button class="result-open" type="button" title="Open this page${r.section ? " at this section" : ""}">Open</button>
+      <button class="topbar-btn result-open" type="button" title="Open this page${r.section ? " at this section" : ""}">Open</button>
       <div class="result-title">${escapeHtml(r.title)}${isNew ? '<span class="badge-new">New</span>' : ""}${isStale(r.updated) ? '<span class="badge-stale">Stale</span>' : ""}</div>
       ${r.section ? `<div class="result-section">› ${escapeHtml(r.section)}${r.also_in?.length ? ` · also in ${r.also_in.map(escapeHtml).join(", ")}` : ""}</div>` : ""}
       <div class="result-snippet">${r.snippet || ""}</div>
