@@ -1,1 +1,1 @@
-Market Intel's PMDs tab is shorter and simpler: both lists show 5 rows with Show more, one search and one Filter cover both, and the scoring help is one line per score. Also updates libraries behind the app, including the search engine, so the first launch re-indexes your vault.
+On Market Intel's PMDs tab, "How scores work" now sits with the PMD proof VoC backlog instead of the summary line at the top. In Todos, the add, edit and help windows now dim the page like the other windows do, and close when you click outside them.

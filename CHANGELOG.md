@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.29.2
+- **Why:** feedback after installing 0.29.1: "How scores work" belongs with the PMD proof VoC backlog, not in the summary line at the top of the page. Also closes BACKLOG TD-43 (found in the TD-38 static review, 2026-12-23): the Todos `<dialog>`s behaved differently from the Auto rules modal.
+- **Change:** the link now sits at the right of the backlog heading and the scoring card opens just under it. The top summary line keeps the counts and the biggest gap. `main.js`: new `proofScaleCard()` (the card, unchanged), rendered by `renderProof` into `#pf-scale`; `proofSummary` loses the link and card. `styles.css`: `.pl-vh a`.
+- **Todos dialogs (TD-43):** `styles.css`: `#todos-view dialog::backdrop` uses `--scrim` (it had the browser default) and the dialog box gets `--shadow-lg`. `todos.js`: a click on the backdrop closes the dialog, as in the Auto rules modal; the padding also targets the dialog, so the handler compares the click position with the box. Closing by outside click drops unsaved edits, same as the rules modal.
+- **Tests:** npm test only needs the JS syntax check here (no logic change); rendered in headless Chrome against the real files, light mode, with the card open.
+- **Not verified:** dark mode for this change, Windows, and the real app. The dialog click was tested in a standalone page (simulated click on a copy of the handler, plus a screenshot of the backdrop), not in the Hub window; the real backdrop click on the add and edit dialogs is unchecked.
+
 ## 0.29.1
 - **Why:** feedback from the first run of 0.29.0 (SMOKE-CHECKLIST 50): the PMD tab was too long to scroll, the proof backlog had its own short search, proof gaps appeared twice, and the scoring popup was tall and narrow. Mock approved before building.
 - **Changes (Market Intel > PMDs):** both lists show 5 rows with Show more / Show less. One full-width search and one Filter button (right-aligned) cover both lists; Sort moved into the drawer and only changes the backlog; a "Stale PMDs only" toggle covers the freshness list. The proof-gap line and the "Proof VoC" button are gone from the freshness rows (the backlog is the one place for proof content). Freshness rows use full module names ("Asset Management") like the backlog. "How scores work" is one line per score across the full width. The old Sort chip row and the backlog's own search are removed.

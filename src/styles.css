@@ -1744,7 +1744,8 @@ label.transcripts-toggle {
 .td-pager { text-align: center; padding: 8px; color: var(--muted); }
 .td-empty { padding: 32px 16px; color: var(--text-soft); }
 .td-hint { color: var(--faint); font-size: var(--fs-sm); margin-top: 12px; }
-#todos-view dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); width: min(460px, 92vw); padding: 16px; }
+#todos-view dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text); width: min(460px, 92vw); padding: 16px; box-shadow: var(--shadow-lg); }
+#todos-view dialog::backdrop { background: var(--scrim); }
 #todos-view dialog label { display: block; margin: 8px 0; font-size: var(--fs-sm); color: var(--text-soft); }
 #todos-view dialog input, #todos-view dialog textarea, #todos-view dialog select { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
 .td-lbl { font-size: var(--fs-sm); color: var(--text-soft); margin-top: 8px; }
@@ -1826,3 +1827,4 @@ input:focus-visible, select:focus-visible { outline-offset: 0; }
 /* One look for selects and text-like inputs outside the Todos dialog (which has its own, higher-specificity rule). */
 select, input[type="text"], input[type="number"], input[type="date"], input[type="datetime-local"] { padding: 0.35em 0.5em; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
 #rule-days { width: 4em; }
+.pl-vh a { color: var(--accent-text); font-size: var(--fs-sm); text-decoration: underline; cursor: pointer; white-space: nowrap; margin-left: auto; }

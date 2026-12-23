@@ -228,6 +228,11 @@ export function initTodos(deps) {
     if (!(await api.confirm(`Delete ${t.id}: ${t.title}? This also removes its notes and cannot be undone.`, { title: "Delete todo", okLabel: "Delete", cancelLabel: "Keep" }))) return;
     await call("todos_delete", { id: t.id }); $("#td-edit").close(); api.toast(`Deleted ${t.id}`); load();
   });
+  // Click on the backdrop (outside the box) closes, like the Auto rules modal; the padding also targets the dialog, hence the rect test.
+  document.querySelectorAll("#todos-view dialog").forEach((d) => d.addEventListener("click", (e) => {
+    const r = d.getBoundingClientRect();
+    if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+  }));
   document.querySelectorAll("#todos-view dialog [data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
   document.addEventListener("keydown", async (e) => {
     if (view.classList.contains("hidden") || !$("#td-setup-page").classList.contains("hidden") || e.metaKey || e.ctrlKey || e.altKey || e.target.matches("input, textarea, select") || document.querySelector("#todos-view dialog[open]")) return;

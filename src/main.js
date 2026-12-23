@@ -2533,12 +2533,15 @@ function proofSeenUpdate() {
   plProofSeen = plProof.generated;
   localStorage.setItem("proofSeen", plProofSeen); localStorage.setItem("proofSeenGen", plProof.generated);
 }
+function proofScaleCard() {
+  const scale = Object.entries(PROOF_LABELS).sort((a, b) => b[0] - a[0]).map(([p, l]) => `<div class="pl-sr"><span class="pl-tag ${proofTag(+p)}">${p} · ${l}</span><span>${escapeHtml(PROOF_RULES[p][0])}</span><span class="muted">${escapeHtml(PROOF_RULES[p][1])}</span></div>`).join("");
+  return `<div class="od-card pl-scale"><div class="pl-scale-h"><b>How proof gaps are scored</b><span class="muted">A PMD's total is the sum of its pillar points. A module with no fresh story adds 3.</span></div>${scale}<div class="muted">Benefit claims with no measured result are counted next to the total, not scored. Tier only breaks ties. The Hollow rule reads result text for words like estimate and projected, so a few scores may be one level off.</div>`;
+}
 function proofSummary() {
   if (!plProof?.candidates?.length) return "";
   proofSeenUpdate();
   const cs = plProof.candidates, top = cs[0];
-  const scale = Object.entries(PROOF_LABELS).sort((a, b) => b[0] - a[0]).map(([p, l]) => `<div class="pl-sr"><span class="pl-tag ${proofTag(+p)}">${p} · ${l}</span><span>${escapeHtml(PROOF_RULES[p][0])}</span><span class="muted">${escapeHtml(PROOF_RULES[p][1])}</span></div>`).join("");
-  return `<div class="muted">PMD proof: ${cs.length} PMDs have gaps · ${cs.reduce((n, c) => n + c.total, 0)} open points${plProofMoved ? ` · ${plProofMoved} gap${plProofMoved > 1 ? "s" : ""} moved since your last visit` : ""} · biggest: ${escapeHtml(top.module)} (${top.total}) · <a data-pscale="1">How scores work</a></div>${plScale ? `<div class="od-card pl-scale"><div class="pl-scale-h"><b>How proof gaps are scored</b><span class="muted">A PMD's total is the sum of its pillar points. A module with no fresh story adds 3.</span></div>${scale}<div class="muted">Benefit claims with no measured result are counted next to the total, not scored. Tier only breaks ties. The Hollow rule reads result text for words like estimate and projected, so a few scores may be one level off.</div>` : ""}`;
+  return `<div class="muted">PMD proof: ${cs.length} PMDs have gaps · ${cs.reduce((n, c) => n + c.total, 0)} open points${plProofMoved ? ` · ${plProofMoved} gap${plProofMoved > 1 ? "s" : ""} moved since your last visit` : ""} · biggest: ${escapeHtml(top.module)} (${top.total})</div>`;
 }
 const PROOF_RULES = { 5: ["No customer result for the pillar", "Find a customer and a number"], 4: ["Only estimates, projections, \"as reported\", qualitative results, or only churned customers", "Replace with a measured result"], 3: ["Fewer than 2 customers with a measured result, or newest result over 24 months old", "Add a second customer or fresher number"], 2: ["Measured, 2+ customers, fresh, but none approved verbal or published", "Get permission and a voice"], 1: ["Solid and cleared, but no before/after baseline", "Add the baseline"] };
 
@@ -2601,10 +2604,11 @@ function renderProof() {
   if (!on) return;
   const list = proofBuild(plProof.candidates, plData.proof_marks ?? {}, pfOpts());
   if (!box.querySelector("#pf-list")) {
-    box.innerHTML = `<div class="pl-vh"><b>PMD proof VoC backlog</b><span class="muted" id="pf-sub"></span></div>
+    box.innerHTML = `<div class="pl-vh"><b>PMD proof VoC backlog</b><span class="muted" id="pf-sub"></span><a data-pscale="1">How scores work</a></div><div id="pf-scale"></div>
       <div id="pf-next"></div><div id="pf-list"></div>`;
   }
   box.querySelector("#pf-sub").textContent = `${list.length} PMDs · ordered by total gap points, then tier · gaps update on their own when a PMD, story or customer record changes`;
+  box.querySelector("#pf-scale").innerHTML = plScale ? proofScaleCard() : "";
   const free = (c) => !c.claimed_by && !c.requested_by && !c.declined;
   const top = list.find(free);
   box.querySelector("#pf-next").innerHTML = top && !plQuery.pmd ? `<div class="pl-next" data-popen="${escapeHtml(top.key)}"><b>Next up:</b> ${escapeHtml(top.module)} · ${top.total} points · worst gap ${PROOF_LABELS[top.worst]} · ${top.validate.length + top.discover.length} candidate customers</div>` : "";
