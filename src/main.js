@@ -2,7 +2,7 @@ import { initDoctor, showDoctorView, doctorWorst, refreshDoctor } from "./doctor
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
 import { initTodos, showTodosView, refreshTodos } from "./todos.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
-import { STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName } from "./lib.js";
+import { STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName, proofBuild, proofGapLine, proofTag, PROOF_LABELS, PROOF_TIERS } from "./lib.js";
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -2307,6 +2307,8 @@ window.addEventListener("DOMContentLoaded", async () => {
 
 // ---- Pipeline page (reads _status/intel-staleness.json and win-loss/interview-wishlist.md; Run opens Claude) ----
 let plData = null, plNote = "", plTab = "wl", plQuery = { pmd: "", comp: "" }, plVocFilter = "all", plVocQuery = "", plVocServices = false, plVocSort = "priority", plVocMine = false, plClaimName = null, plOpen = new Set();
+const PF_DEFAULT = { tier: "all", addon: false, mine: false, worst45: false, dismissed: false, sort: "points" };
+let plProof = null, plProofQuery = "", plProofFilter = { ...PF_DEFAULT }, plProofOpen = new Set(), plPmdSort = "stale", plScale = false, plProofSeen = localStorage.getItem("proofSeen") || "";
 
 async function showPipelineView() {
   showView("pipeline");
@@ -2340,6 +2342,7 @@ function renderPipelineBadge() {
 async function loadPipeline() {
   plClaimName = await invoke("get_claim_name").catch(() => null);
   plData = await invoke("get_pipeline").catch(() => null);
+  plProof = plData?.proof_json ? JSON.parse(plData.proof_json) : null;
   renderPipeline();
 }
 
@@ -2348,7 +2351,7 @@ function renderPipeline() {
   const status = plData?.status_json ? JSON.parse(plData.status_json) : null;
   if (!status) {
     sum.innerHTML = `<div class="od-card od-yellow">No pipeline status found. Set the shared vault in Settings, or ask the owner to run the daily status job.</div>`;
-    rows.innerHTML = ""; document.querySelector("#pipeline-tabs").innerHTML = ""; document.querySelector("#voc-box").classList.add("hidden");
+    rows.innerHTML = ""; document.querySelector("#pipeline-tabs").innerHTML = ""; document.querySelector("#voc-box").classList.add("hidden"); document.querySelector("#proof-box").classList.add("hidden");
     return;
   }
   document.querySelector("#pipeline-generated").textContent = pipelineStatusLine(status.generated, plNote);
@@ -2356,7 +2359,7 @@ function renderPipeline() {
   const stale = (k) => tabs[k].filter((o) => o.stale).length;
   renderPipelineBadge();
   const first = stale("wl") ? "Start with the Win/Loss/Churn report" : stale("pmd") ? "Refresh the stale PMDs" : stale("comp") ? "Refresh the stale competitive cards" : "Everything is current";
-  sum.innerHTML = `<div class="pl-title">${escapeHtml(first)}</div>`;
+  sum.innerHTML = `<div class="pl-title">${escapeHtml(first)}</div>${plTab === "pmd" ? proofSummary() : ""}`;
   const active = status.queues.filter((q) => q.pending > 0), waiting = active.reduce((n, q) => n + q.pending, 0);
   const qd = document.querySelector("#pipeline-feeds");
   qd.classList.toggle("hidden", !active.length);
@@ -2369,11 +2372,12 @@ function renderPipeline() {
   const newWhat = { wl: "new win/loss/churn records", pmd: "new stories and NPS responses",comp: "new records about this competitor" }[plTab];
   const asg = (o) => (plTab === "pmd" ? plData.assignments?.[o.name.replace(/^PMD:\s*/, "")] : null);
   const people = (a) => (a ? `<div class="muted pl-pm">PM: ${escapeHtml(a.pm?.join(", ") || "none listed")} · PMM: ${escapeHtml(a.pmm?.join(", ") || "none listed")}${a.check ? " (to confirm)" : ""}</div>` : "");
-  const row = (o) => { const p = plData.paths?.[o.name]; return `<div class="pl-row" ${p ? `data-doc="${escapeHtml(p)}" title="Double-click to open"` : ""}><div><b>${escapeHtml(outputLabel(o.name))}</b> <span class="pl-dot ${o.stale ? "stale" : "fresh"}"></span><span class="muted">${o.stale ? "stale" : "current"}</span>${people(asg(o))}<div class="muted">${o.output_date ? `${o.new_upstream} ${newWhat} since this was last updated on ${escapeHtml(o.output_date)}` : "no update date found, so treated as stale"}</div></div><div class="pl-acts">${p ? `<button class="topbar-btn" data-openbtn="${escapeHtml(p)}" title="Open the markdown">Open</button><button class="topbar-btn" data-folder="${escapeHtml(p)}" title="Show the folder with the markdown, docx and notes">Show folder</button>` : ""}${showUpdate(o) ? `<button class="topbar-btn" data-run="/${escapeHtml(o.refresh)}">Update</button>` : ""}</div></div>`; };
-  const ordered = [...need, ...list.filter((o) => !o.stale)];
+  const row = (o) => { const p = plData.paths?.[o.name]; return `<div class="pl-row" ${p ? `data-doc="${escapeHtml(p)}" title="Double-click to open"` : ""}><div><b>${escapeHtml(outputLabel(o.name))}</b> <span class="pl-dot ${o.stale ? "stale" : "fresh"}"></span><span class="muted">${o.stale ? "stale" : "current"}</span>${people(asg(o))}<div class="muted">${o.output_date ? `${o.new_upstream} ${newWhat} since this was last updated on ${escapeHtml(o.output_date)}` : "no update date found, so treated as stale"}</div>${proofChip(o)}</div><div class="pl-acts">${proofBtn(o)}${p ? `<button class="topbar-btn" data-openbtn="${escapeHtml(p)}" title="Open the markdown">Open</button><button class="topbar-btn" data-folder="${escapeHtml(p)}" title="Show the folder with the markdown, docx and notes">Show folder</button>` : ""}${showUpdate(o) ? `<button class="topbar-btn" data-run="/${escapeHtml(o.refresh)}">Update</button>` : ""}</div></div>`; };
+  const ordered = plTab === "pmd" && plPmdSort === "proof" && plProof ? [...list].sort((a, b) => (proofOf(b)?.total ?? 0) - (proofOf(a)?.total ?? 0)) : [...need, ...list.filter((o) => !o.stale)];
   const shown = planSearch(ordered, plQuery[plTab], plTab, plData.assignments, synonymGroups);
-  rows.innerHTML = (plTab === "pmd" && plData.assignments_as_of ? `<div class="muted pl-pm">PM and PMM as of the Confluence Product Area Assignments page, ${escapeHtml(plData.assignments_as_of)}.</div>` : "") + (plTab in plQuery ? `<input id="pl-pmd-q" type="search" placeholder="${plTab === "pmd" ? "Search by keyword, PMD name, product manager or product marketing manager..." : "Search by name..."}" value="${escapeHtml(plQuery[plTab])}">` : "") + (plTab === "comp" ? compHtml(tabs.comp, status, plQuery.comp) : (shown.map(row).join("") || `<div class="muted">Nothing here.</div>`));
+  rows.innerHTML = (plTab === "pmd" && plData.assignments_as_of ? `<div class="muted pl-pm">PM and PMM as of the Confluence Product Area Assignments page, ${escapeHtml(plData.assignments_as_of)}.</div>` : "") + (plTab in plQuery ? `<input id="pl-pmd-q" type="search" placeholder="${plTab === "pmd" ? "Search by keyword, PMD name, product manager or product marketing manager..." : "Search by name..."}" value="${escapeHtml(plQuery[plTab])}">` : "") + (plTab === "pmd" && plProof ? `<div class="pl-chips"><span class="muted">Sort</span><button class="pl-chip ${plPmdSort === "stale" ? "on" : ""}" data-psort="stale">Stalest first</button><button class="pl-chip ${plPmdSort === "proof" ? "on" : ""}" data-psort="proof">Biggest proof gap</button></div>` : "") + (plTab === "comp" ? compHtml(tabs.comp, status, plQuery.comp) : (shown.map(row).join("") || `<div class="muted">Nothing here.</div>`));
   renderVoc();
+  renderProof();
 }
 
 // Competitive tab, top to bottom: Landscape map, Primary cards, Other competitors (added ones mixed in), Watching last.
@@ -2512,6 +2516,138 @@ function renderVoc() {
   }).join("") + (groups.length > 60 ? `<div class="muted">Showing the top 60 of ${groups.length}. Search to narrow.</div>` : "") || `<div class="muted">No candidates match.</div>`;
 }
 
+
+// ---- PMD proof backlog (Market Intel > PMDs): same claim / start / dismiss pattern as the Win/Loss backlog above ----
+const PROOF_TIER_NAME = ["new module", "core module", "second-tier module", "platform and add-on", "provider side"];
+let plProofMoved = 0;
+const proofOf = (o) => plProof?.candidates?.find((c) => c.key === o.name.replace(/^PMD:\s*/, ""));
+const proofWho = (c) => { const m = plData?.proof_marks?.[c.key]; return m?.requested_by ? `requested by ${m.requested_by}` : m?.claimed_by ? `claimed by ${m.claimed_by}` : ""; };
+const proofChip = (o) => { const c = proofOf(o); return c ? `<div class="muted">Proof gap <span class="pl-tag ${proofTag(c.worst)}">${c.total} pts</span> ${escapeHtml(proofGapLine(c))}${proofWho(c) ? ` · <b>${escapeHtml(proofWho(c))}</b>` : ""}</div>` : ""; };
+const proofBtn = (o) => { const c = proofOf(o); return c ? `<button class="topbar-btn" data-pjump="${escapeHtml(c.key)}" title="Jump to this PMD in the proof VoC backlog below">Proof VoC</button>` : ""; };
+function proofSeenUpdate() {
+  if (!plProof?.generated || localStorage.getItem("proofSeenGen") === plProof.generated) return;
+  plProofMoved = plProofSeen ? plProof.candidates.reduce((n, c) => n + c.gaps.filter((g) => (g.history.at(-1)?.[0] ?? "") > plProofSeen).length, 0) : 0;
+  plProofSeen = plProof.generated;
+  localStorage.setItem("proofSeen", plProofSeen); localStorage.setItem("proofSeenGen", plProof.generated);
+}
+function proofSummary() {
+  if (!plProof?.candidates?.length) return "";
+  proofSeenUpdate();
+  const cs = plProof.candidates, top = cs[0];
+  const scale = Object.entries(PROOF_LABELS).sort((a, b) => b[0] - a[0]).map(([p, l]) => `<div class="pl-vr"><span class="pl-tag ${proofTag(+p)}">${p} · ${l}</span><div class="pl-vmain">${escapeHtml(PROOF_RULES[p][0])}<div class="muted">${escapeHtml(PROOF_RULES[p][1])}</div></div></div>`).join("");
+  return `<div class="muted">PMD proof: ${cs.length} PMDs have gaps · ${cs.reduce((n, c) => n + c.total, 0)} open points${plProofMoved ? ` · ${plProofMoved} gap${plProofMoved > 1 ? "s" : ""} moved since your last visit` : ""} · biggest: ${escapeHtml(top.module)} (${top.total}) · <a data-pscale="1">How scores work</a></div>${plScale ? `<div class="od-card"><b>How proof gaps are scored</b>${scale}<p class="muted">A PMD's total is the sum of its pillar points; a module with no active, fresh story adds 3. Benefit claims with no measured result are counted next to the total, not scored. The Hollow rule reads result text for words like estimate and projected, so a few scores may be one level off.</p></div>` : ""}`;
+}
+const PROOF_RULES = { 5: ["No customer result for the pillar", "Find a customer and a number"], 4: ["Only estimates, projections, \"as reported\", qualitative results, or only churned customers", "Replace with a measured result"], 3: ["Fewer than 2 customers with a measured result, or newest result over 24 months old", "Add a second customer or fresher number"], 2: ["Measured, 2+ customers, fresh, but none approved verbal or published", "Get permission and a voice"], 1: ["Solid and cleared, but no before/after baseline", "Add the baseline"] };
+
+const proofCust = (x, discover) => `<div>${escapeHtml(x.customer)}${x.churn_flag ? ` <span class="pl-warn">now churned</span>` : ""} <span class="muted">${discover ? `${escapeHtml(x.csm || "no CSM on file")} · ${escapeHtml(x.why)}` : `${escapeHtml(x.why)} · ${escapeHtml(x.story_approval)}`}</span>${x.gate && x.gate !== "active" ? `<span class="pl-warn" title="${escapeHtml(x.gate_note || "")}">${escapeHtml(x.gate)}</span>` : ""}</div>`;
+function proofDetail(c) {
+  const gaps = [...c.gaps].sort((a, b) => b.points - a.points).map((g) => `<span class="pl-tag ${proofTag(g.points)}" title="${escapeHtml(g.reason)}">${g.points} · ${PROOF_LABELS[g.points]}</span> <b>${escapeHtml(g.name || "No active customer story for the module")}</b> <span class="muted">${escapeHtml(g.reason)}${g.history.length > 1 ? ` · trend ${g.history.map((h) => h[1]).join(" → ")}` : ""}</span>`).join("<br>")
+    + (c.gaps.some((g) => g.points >= 3) ? `<br><span class="muted">Start VoC turns the gaps scored 3 or more into draft learning objectives for you to confirm.</span>` : "");
+  return `<div class="pl-detail">${plLines([
+    ["Gaps", gaps], ["Tier", `Tier ${c.tier}: ${PROOF_TIER_NAME[c.tier] ?? "other"} (from the PMD index, used to break ties)`],
+    ["Validate", c.validate.map((x) => proofCust(x, false)).join("") || `<span class="muted">No customer named in the PMD or tied to it by a story.</span>`],
+    c.addon ? [`Discover (${escapeHtml(c.addon)} enabled)`, c.discover.map((x) => proofCust(x, true)).join("") || `<span class="muted">None left after the repeat and CSM limits.</span>`] : ["", ""],
+  ])}<div><a data-pdoc="${escapeHtml(c.key)}">Open the PMD</a></div></div>`;
+}
+const pfOpts = () => ({ query: plProofQuery, ...plProofFilter, mine: plProofFilter.mine ? plClaimName || "\u0000" : "" });
+function renderProofChips() {
+  const f = plProofFilter, chips = [
+    f.tier !== "all" && ["tier", `Tier: ${PROOF_TIERS.find(([k]) => k === f.tier)?.[1]}`], f.addon && ["addon", "Add-on only"], f.mine && ["mine", "Assigned to me"],
+    f.worst45 && ["worst45", "Worst gap 4-5"], f.dismissed && ["dismissed", "Incl. dismissed"], f.sort !== "points" && ["sort", `Sort: ${f.sort === "worst" ? "worst gap" : "tier-weighted"}`],
+  ].filter(Boolean);
+  const box = document.querySelector("#pf-chips");
+  box.innerHTML = chips.map(([k, l]) => `<button type="button" class="filter-chip" data-pfx="${k}" aria-label="Remove filter ${escapeHtml(l)}">${escapeHtml(l)} ×</button>`).join("");
+  box.classList.toggle("hidden", !chips.length);
+  const c = document.querySelector("#pf-count"); c.textContent = chips.length; c.classList.toggle("hidden", !chips.length);
+}
+function pfDraft() {
+  return { tier: document.querySelector("#pf-tier").value, addon: document.querySelector("#pf-addon").checked, mine: document.querySelector("#pf-mine").checked,
+    worst45: document.querySelector("#pf-worst").checked, dismissed: document.querySelector("#pf-dismissed").checked, sort: document.querySelector('input[name="pf-sort"]:checked').value };
+}
+function pfSet(d) {
+  const sel = document.querySelector("#pf-tier");
+  sel.innerHTML = PROOF_TIERS.map(([k, l]) => `<option value="${k}">${escapeHtml(l)}</option>`).join(""); sel.value = d.tier;
+  document.querySelector("#pf-addon").checked = d.addon; document.querySelector("#pf-mine").checked = d.mine; document.querySelector("#pf-mine").disabled = !plClaimName;
+  document.querySelector("#pf-mine-label").title = plClaimName ? "" : "No Second Brain inbox found for you, so nothing can be assigned to you.";
+  document.querySelector("#pf-worst").checked = d.worst45; document.querySelector("#pf-dismissed").checked = d.dismissed;
+  document.querySelector(`input[name="pf-sort"][value="${d.sort}"]`).checked = true;
+  pfCount();
+}
+function pfCount() {
+  const d = pfDraft();
+  const n = proofBuild(plProof?.candidates ?? [], plData?.proof_marks ?? {}, { query: plProofQuery, ...d, mine: d.mine ? plClaimName || "\u0000" : "" }).length;
+  document.querySelector("#pf-apply").textContent = `Apply · ${n} PMDs`;
+}
+function pfOpen(on) {
+  if (on) pfSet(plProofFilter);
+  document.querySelector("#pf-drawer").classList.toggle("hidden", !on); document.querySelector("#pf-scrim").classList.toggle("hidden", !on);
+}
+function pfApply(d) { plProofFilter = d; pfOpen(false); renderProof(); }
+document.querySelector("#pf-apply").addEventListener("click", () => pfApply(pfDraft()));
+document.querySelector("#pf-reset").addEventListener("click", () => pfSet(PF_DEFAULT));
+document.querySelector("#pf-close").addEventListener("click", () => pfOpen(false));
+document.querySelector("#pf-scrim").addEventListener("click", () => pfOpen(false));
+document.querySelector("#pf-drawer").addEventListener("input", pfCount);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !document.querySelector("#pf-drawer").classList.contains("hidden")) pfOpen(false); });
+
+function renderProof() {
+  const box = document.querySelector("#proof-box");
+  const on = plTab === "pmd" && plProof?.candidates?.length;
+  box.classList.toggle("hidden", !on);
+  if (!on) return;
+  const list = proofBuild(plProof.candidates, plData.proof_marks ?? {}, pfOpts());
+  if (!box.querySelector("#pf-q")) {
+    box.innerHTML = `<div class="pl-vh"><b>PMD proof VoC backlog</b><span class="muted" id="pf-sub"></span></div>
+      <div class="pl-chips"><input id="pf-q" type="search" placeholder="Search module, pillar, customer, CSM..." value="${escapeHtml(plProofQuery)}"><button id="pf-btn" class="topbar-btn" type="button" aria-haspopup="dialog" title="Filter and sort the backlog"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4" /></svg> Filter <span id="pf-count" class="filter-count hidden"></span></button></div>
+      <div id="pf-chips" class="filter-chips hidden"></div><div id="pf-next"></div><div id="pf-list"></div>`;
+  }
+  box.querySelector("#pf-sub").textContent = `${list.length} PMDs · ordered by total gap points, then tier · gaps update on their own when a PMD, story or customer record changes`;
+  renderProofChips();
+  const free = (c) => !c.claimed_by && !c.requested_by && !c.declined;
+  const top = list.find(free);
+  box.querySelector("#pf-next").innerHTML = top && !plProofQuery ? `<div class="pl-next" data-popen="${escapeHtml(top.key)}"><b>Next up:</b> ${escapeHtml(top.module)} · ${top.total} points · worst gap ${PROOF_LABELS[top.worst]} · ${top.validate.length + top.discover.length} candidate customers</div>` : "";
+  const canClaim = !!plClaimName;
+  box.querySelector("#pf-list").innerHTML = list.slice(0, 60).map((c) => {
+    const open = plProofOpen.has(c.key), k = escapeHtml(c.key);
+    const own = c.declined ? `<span class="muted">Dismissed: ${escapeHtml(c.declined)}</span> <a data-pundo="${k}">Undo</a>`
+      : c.claimed_by ? `<span>${escapeHtml(c.claimed_by)}</span> <a data-prelease="${k}">Release</a>`
+      : canClaim ? `<button class="topbar-btn" data-pclaim="${k}">Claim</button>` : `<button class="topbar-btn" disabled title="No Second Brain inbox found for you, so Claim is off. Run onboarding to get one.">Claim</button>`;
+    const act = c.declined ? "" : c.requested_by ? `<span class="muted">Requested by ${escapeHtml(c.requested_by)}</span> <a data-punreq="${k}">Clear</a>` : `<button class="topbar-btn" data-pstart="${k}">Start VoC</button> <a data-pdismiss="${k}">Dismiss</a>`;
+    const flag = c.improved_since_claim ? `<span class="pl-rec go">Improved since claimed: re-check</span>` : "";
+    return `<div class="pl-vrow" data-pk="${k}"><div class="pl-vr"><span class="pl-tag ${proofTag(c.worst)}">${c.total} pts</span><div data-popen="${k}" class="pl-vmain"><b>${open ? "▾" : "▸"} ${escapeHtml(c.module)}</b> ${flag}<div class="muted">${escapeHtml(proofGapLine(c))} · ${c.validate.length} to validate${c.addon ? `, ${c.discover.length} to discover` : ""}${c.expected_only_benefits ? ` · ${c.expected_only_benefits} benefit claim${c.expected_only_benefits > 1 ? "s" : ""} unmeasured` : ""}</div></div><div>${own}</div><div>${act}</div></div>${open ? proofDetail(c) : ""}</div>`;
+  }).join("") + (list.length > 60 ? `<div class="muted">Showing the top 60 of ${list.length}. Search to narrow.</div>` : "") || `<div class="muted">No PMDs match.</div>`;
+}
+async function setProofMarker(key, kind, value) {
+  await invoke("set_voc_marker", { key, kind, value, source: "proof" }).catch((e) => notifyError(`Couldn't save: ${e}`));
+  await loadPipeline();
+}
+const proofCount = (field) => invoke("audit_count", { field }).catch(() => {});
+function proofClick(t, d) {
+  if (d("pscale")) { plScale = !plScale; return renderPipeline(), true; }
+  if (d("psort")) { plPmdSort = d("psort"); return renderPipeline(), true; }
+  if (d("pjump")) { const k = d("pjump"); plProofOpen.add(k); plProofQuery = ""; plProofFilter = { ...PF_DEFAULT }; renderProof(); document.querySelector(`#proof-box [data-pk="${k}"]`)?.scrollIntoView({ block: "center" }); return true; }
+  if (d("pdoc")) { const p = plData.paths?.[`PMD: ${d("pdoc")}`]; return p && openIntel(p), true; }
+  if (t.closest("#pf-btn")) return pfOpen(true), true;
+  if (d("pfx")) { const k = d("pfx"); return pfApply({ ...plProofFilter, [k]: PF_DEFAULT[k] }), true; }
+  if (d("popen")) { const k = d("popen"); plProofOpen.has(k) ? plProofOpen.delete(k) : plProofOpen.add(k); return renderProof(), true; }
+  if (d("pclaim")) { if (plClaimName) { proofCount("hub_proofvoc_claimed"); setProofMarker(d("pclaim"), "claim", plClaimName); } return true; }
+  if (d("prelease")) return setProofMarker(d("prelease"), "claim", ""), true;
+  if (d("pundo")) return setProofMarker(d("pundo"), "declined", ""), true;
+  if (d("punreq")) return setProofMarker(d("punreq"), "requested", ""), true;
+  if (d("pcancel")) return renderProof(), true;
+  if (d("pstart")) {
+    const k = d("pstart");
+    proofCount("hub_proofvoc_started");
+    if (plClaimName) invoke("set_voc_marker", { key: k, kind: "requested", value: plClaimName, source: "proof" }).then(loadPipeline).catch(() => {});
+    return launchClaudeCommand(`/sc-doc-skills:sc-pmd-proof-voc start ${k}`), true;
+  }
+  if (d("pdismiss")) {
+    t.closest(".pl-vr").lastElementChild.innerHTML = `<select data-preason="${d("pdismiss")}"><option value="">Why dismiss?</option>${PROOF_REASONS.map((x) => `<option>${escapeHtml(x)}</option>`).join("")}</select> <a data-pcancel="1">Cancel</a>`;
+    return true;
+  }
+}
+const PROOF_REASONS = ["Not a priority", "Proof already in progress", "No usable customers", "Other"];
+
 const VOC_REASONS = ["Already covered by a VoC", "Not a real buying decision", "Deal too small", "No contact or too sensitive", "Other"];
 async function setVocMarker(key, kind, value) {
   await invoke("set_voc_marker", { key, kind, value }).catch((e) => notifyError(`Couldn't save: ${e}`));
@@ -2534,6 +2670,7 @@ pipelineView.addEventListener("click", (e) => {
   if (d("tab")) { plTab = d("tab"); return renderPipeline(); }
   if (t.closest("#vf-btn")) return vfOpen(true);
   if (d("vfx")) { const k = d("vfx"); return vfApply({ type: plVocFilter, mine: plVocMine, services: plVocServices, sort: plVocSort, [k]: VF_DEFAULT[k] }); }
+  if (proofClick(t, d)) return;
   const row = (k) => plData.voc.find((r) => r.key === k);
   if (d("open")) { const k = d("open"); plOpen.has(k) ? plOpen.delete(k) : plOpen.add(k); return renderVoc(); }
   if (d("claim")) return plClaimName && setVocMarker(d("claim"), "claim", plClaimName);
@@ -2551,8 +2688,10 @@ pipelineView.addEventListener("click", (e) => {
   }
 });
 pipelineView.addEventListener("change", (e) => { const k = e.target.dataset?.reason; if (k && e.target.value) setVocMarker(k, "declined", e.target.value); });
+pipelineView.addEventListener("change", (e) => { const k = e.target.dataset?.preason; if (k && e.target.value) setProofMarker(k, "declined", e.target.value); });
 pipelineView.addEventListener("input", (e) => {
   if (e.target.id === "voc-q") { plVocQuery = e.target.value; renderVoc(); }
+  if (e.target.id === "pf-q") { plProofQuery = e.target.value; renderProof(); }
   if (e.target.id === "pl-pmd-q") {
     plQuery[plTab] = e.target.value; renderPipeline();
     const el = document.querySelector("#pl-pmd-q"); el.focus(); el.setSelectionRange(el.value.length, el.value.length);

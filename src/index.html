@@ -271,6 +271,30 @@
           <div id="pipeline-tabs" class="pl-tabs"></div>
           <div id="pipeline-rows"></div>
           <div id="voc-box" class="pl-voc hidden"></div>
+          <div id="proof-box" class="pl-voc hidden"></div>
+          <div id="pf-scrim" class="filter-scrim hidden"></div>
+          <aside id="pf-drawer" class="filter-drawer hidden" role="dialog" aria-label="PMD proof filters">
+            <div class="filter-head"><strong>Filters</strong><button id="pf-close" class="filter-x" type="button" aria-label="Close filters">×</button></div>
+            <div class="filter-body">
+              <label class="filter-field">Tier
+                <select id="pf-tier"></select>
+              </label>
+              <label class="stale-toggle"><input id="pf-addon" type="checkbox" /> Add-on modules only (upsell candidates)</label>
+              <label class="stale-toggle" id="pf-mine-label"><input id="pf-mine" type="checkbox" /> Assigned to me (claimed or requested by me)</label>
+              <label class="stale-toggle"><input id="pf-worst" type="checkbox" /> Worst gap is Missing or Hollow (4-5) only</label>
+              <label class="stale-toggle"><input id="pf-dismissed" type="checkbox" /> Show dismissed</label>
+              <fieldset class="filter-field filter-sort">
+                <legend>Sort</legend>
+                <label><input type="radio" name="pf-sort" value="points" checked /> Total points</label>
+                <label><input type="radio" name="pf-sort" value="weighted" /> Tier-weighted points</label>
+                <label><input type="radio" name="pf-sort" value="worst" /> Worst gap first</label>
+              </fieldset>
+            </div>
+            <div class="filter-foot">
+              <button id="pf-reset" class="topbar-btn" type="button">Reset</button>
+              <button id="pf-apply" class="topbar-btn filter-apply" type="button">Apply</button>
+            </div>
+          </aside>
           <div id="vf-scrim" class="filter-scrim hidden"></div>
           <aside id="vf-drawer" class="filter-drawer hidden" role="dialog" aria-label="VoC backlog filters">
             <div class="filter-head"><strong>Filters</strong><button id="vf-close" class="filter-x" type="button" aria-label="Close filters">×</button></div>

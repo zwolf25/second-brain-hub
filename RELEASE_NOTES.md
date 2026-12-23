@@ -1,1 +1,1 @@
-Restart OneDrive now works even when OneDrive's sync service is frozen, and "Copy details for Zac" shows more about what OneDrive is doing. The "waiting to sync" card now says it counts only part of what is waiting.
+Market Intel's PMDs tab now ranks PMDs by how weak their customer proof points are, with customers to interview and the same Claim, Dismiss and Start VoC steps as the deal backlog. Start VoC opens Claude with the PMD proof skill.

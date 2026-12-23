@@ -1566,7 +1566,7 @@ label.transcripts-toggle {
 #voc-sort { padding: 3px 6px; }
 .pl-detail { grid-template-columns: 8em 1fr; column-gap: 0.8em; }
 .pl-dv { white-space: pre-wrap; overflow-wrap: anywhere; }
-.pl-detail a { color: var(--accent-text); cursor: pointer; text-decoration: underline; margin-left: 0.5em; }
+.pl-detail a, .pl-sum a { color: var(--accent-text); cursor: pointer; text-decoration: underline; margin-left: 0.5em; }
 .pl-detail > div:not(.pl-dv) { grid-column: 1 / -1; }
 .pl-vr select { width: 11em; max-width: 11em; text-overflow: ellipsis; font-size: var(--fs-sm); }
 

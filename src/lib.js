@@ -187,6 +187,34 @@ export function vocBuild(rows, { type = "all", query = "", services = false, sor
   return groups.sort((a, b) => parked(a) - parked(b) || by(a, b));
 }
 
+// PMD proof backlog (Market Intel > PMDs). `cands` come from pmds/_voc/proof-candidates.json, `marks` from the live pmds/_voc markers.
+export const PROOF_LABELS = { 5: "Missing", 4: "Hollow", 3: "Thin", 2: "Uncleared", 1: "Polish" };
+export const PROOF_TIERS = [["all", "All tiers"], ["core", "Tier 0-1 (core)"], ["2", "Tier 2"], ["3", "Tier 3"], ["4", "Tier 4 (provider side)"]];
+const PROOF_WEIGHT = { 0: 1, 1: 1.5, 2: 1.25, 3: 1, 4: 0.75 };
+/** Tag colour class for a gap or PMD score: reuses the Win/Loss tag colours (red worst, amber middle, grey low). */
+export const proofTag = (points) => (points >= 4 ? "loss" : points === 3 ? "churn" : "");
+export function proofBuild(cands, marks = {}, { query = "", tier = "all", addon = false, mine = "", worst45 = false, dismissed = false, sort = "points" } = {}) {
+  const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const rows = cands.map((c) => ({ ...c, claimed_by: marks[c.key]?.claimed_by ?? "", requested_by: marks[c.key]?.requested_by ?? "", declined: marks[c.key]?.declined ?? "" }));
+  const hay = (c) => [c.module, ...c.gaps.map((g) => g.name), ...[...c.validate, ...c.discover].map((x) => `${x.customer} ${x.csm ?? ""}`)].join(" ").toLowerCase();
+  const pool = rows.filter((c) => (dismissed ? true : !c.declined)
+    && (tier === "all" || (tier === "core" ? c.tier <= 1 : String(c.tier) === tier))
+    && (!addon || c.addon) && (!worst45 || c.worst >= 4)
+    && (!mine || c.claimed_by === mine || c.requested_by === mine)
+    && terms.every((t) => hay(c).includes(t)));
+  const by = sort === "worst" ? (a, b) => b.worst - a.worst || b.total - a.total
+    : sort === "weighted" ? (a, b) => b.total * (PROOF_WEIGHT[b.tier] ?? 1) - a.total * (PROOF_WEIGHT[a.tier] ?? 1)
+    : (a, b) => b.total - a.total || a.tier - b.tier;
+  const parked = (c) => (c.declined ? 2 : c.claimed_by || c.requested_by ? 1 : 0);
+  return pool.sort((a, b) => parked(a) - parked(b) || by(a, b) || a.key.localeCompare(b.key));
+}
+/** "Missing: A; B +1 more · 2 other gaps": names of the worst gaps, then a count of the rest. */
+export function proofGapLine(c) {
+  const top = c.gaps.filter((g) => g.points === c.worst).map((g) => g.name || "No active customer story for the module");
+  const rest = c.gaps.length - top.length;
+  return `${PROOF_LABELS[c.worst] ?? ""}: ${top.slice(0, 2).join("; ")}${top.length > 2 ? ` +${top.length - 2} more` : ""}${rest ? ` · ${rest} other gap${rest > 1 ? "s" : ""}` : ""}`;
+}
+
 /** Plain-language text for an updater failure; the raw error stays in the console. */
 export function updateErrorText(e) {
   const m = String(e?.message ?? e);

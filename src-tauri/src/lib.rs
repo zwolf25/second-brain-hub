@@ -324,7 +324,7 @@ fn sync_usage(app: &AppHandle) {
 /// Frontend usage counter. Counts only; the field is whitelisted so the UI cannot write arbitrary keys.
 #[tauri::command]
 fn audit_count(app: AppHandle, field: String) {
-    if matches!(field.as_str(), "hub_searches" | "hub_wikis_opened" | "hub_intel_opened" | "hub_subscribers_opened" | "hub_todos_added" | "hub_todos_done") {
+    if matches!(field.as_str(), "hub_searches" | "hub_wikis_opened" | "hub_intel_opened" | "hub_subscribers_opened" | "hub_todos_added" | "hub_todos_done" | "hub_proofvoc_claimed" | "hub_proofvoc_started") {
         audit::bump(&app.state::<Arc<AppState>>().transcripts_dir, &field, 1);
     }
 }
@@ -1204,9 +1204,9 @@ fn get_claim_name() -> Option<String> {
 }
 
 #[tauri::command]
-fn set_voc_marker(state: State<Arc<AppState>>, key: String, kind: String, value: String) -> Result<(), String> {
+fn set_voc_marker(state: State<Arc<AppState>>, key: String, kind: String, value: String, source: Option<String>) -> Result<(), String> {
     let root = shared_root(&state).ok_or("shared vault not set")?;
-    pipeline::set_marker(&root, &key, &kind, &value)
+    pipeline::set_marker(&root, &key, &kind, &value, source.as_deref().unwrap_or("deals"))
 }
 
 #[tauri::command]

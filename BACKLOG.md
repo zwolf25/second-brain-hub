@@ -37,6 +37,7 @@ Rows marked **new** were proposed 2026-11-02 from a read of `ARCHITECTURE.md`, `
 | 21 | F-30 | Feature | **Open a result at its section.** Check whether the viewer can scroll to a heading, then pass `section` on double-click. | 2 | 2 | 8 | 0.26.0 shows the section but opens the whole file. |
 | 22 | TD-34 | Debt | **Incremental indexing.** Watcher passes no paths; delete-by-path + add per changed file. Only if the `indexed N docs ... ms` log line shows seconds (0.66 s for 272 section docs today). | 1 | 4 | 2 | Deferred in 0.26.0. |
 | 23 | F-32 | Feature (new) | **Owner roll-up of Doctor status.** Read `doctor_worst`/`doctor_codes` from `transcript-audit/heartbeat/*.json` and show who needs help and with what (a dashboard tile or a Hub owner page). The data ships in 0.27.0; nothing reads it yet. | 2 | 1 | 10 | 2026-12-17: sbhe2 heartbeat decision. |
+| 24 | TD-40 | Debt | **UI consistency leftovers (0.29.0 audit, static).** 15 hard-coded `#fff` text colors outside `:root` (`.filter-count`, `.badge-new`, `.toast`, `.nav-tag` and others) should use a token; `--line-menu`, `--mark-bg`, `--mark-fg` are set only in dark mode. Not from 0.29.0. | 2 | 2 | 1.0 | `scripts/ui_consistency_scan.py` 2026-12-22 |
 
 (F-16 in Done below is the 0.17.0 usage counters; the open download check was renumbered F-17 on 2026-11-20 to remove the clash.)
 

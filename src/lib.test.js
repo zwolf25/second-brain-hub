@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts } from "./lib.js";
+import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -433,4 +433,28 @@ test("doctorSummary: counts red and yellow, not info, and leads with the worst f
   assert.deepEqual(doctorSummary(r), { count: 2, worst: "red", first: "R. Do it." });
   assert.equal(doctorSummary({ worst: "ok", findings: [] }).count, 0);
   assert.match(doctorDetails(r, "1.0"), /\[red\] R: R/);
+});
+
+test("proofBuild: orders by points then tier, parks claimed, hides dismissed, filters and searches", () => {
+  const g = (points, name = "Pillar") => ({ points, name });
+  const c = (key, tier, total, worst, extra = {}) => ({ key, module: key.toUpperCase(), tier, total, worst, addon: null, gaps: [g(worst)], validate: [{ customer: "Acme Foods" }], discover: [], ...extra });
+  const cands = [c("a", 3, 10, 3), c("b", 1, 10, 5), c("c", 2, 20, 4, { addon: "X" }), c("d", 1, 5, 2)];
+  assert.deepEqual(proofBuild(cands).map((x) => x.key), ["c", "b", "a", "d"], "total desc, tier breaks the tie");
+  assert.deepEqual(proofBuild(cands, { c: { claimed_by: "Zac" }, a: { declined: "No" } }).map((x) => x.key), ["b", "d", "c"], "claimed last, dismissed hidden");
+  assert.equal(proofBuild(cands, { a: { declined: "No" } }, { dismissed: true }).at(-1).key, "a", "dismissed shown last on request");
+  assert.deepEqual(proofBuild(cands, {}, { tier: "core" }).map((x) => x.key), ["b", "d"]);
+  assert.deepEqual(proofBuild(cands, {}, { addon: true }).map((x) => x.key), ["c"]);
+  assert.deepEqual(proofBuild(cands, {}, { worst45: true }).map((x) => x.key), ["c", "b"]);
+  assert.deepEqual(proofBuild(cands, {}, { sort: "worst" }).map((x) => x.key), ["b", "c", "a", "d"]);
+  assert.equal(proofBuild(cands, {}, { sort: "weighted" })[0].key, "c", "20 x 1.25 beats 10 x 1.5");
+  assert.equal(proofBuild(cands, { d: { requested_by: "Amy" } }, { mine: "Amy" }).length, 1);
+  assert.equal(proofBuild(cands, {}, { query: "acme" }).length, 4);
+  assert.equal(proofBuild(cands, {}, { query: "nomatch" }).length, 0);
+});
+
+test("proofGapLine names the worst gaps and counts the rest; proofTag reuses Win/Loss colours", () => {
+  const c = { worst: 5, gaps: [{ points: 5, name: "A" }, { points: 5, name: "B" }, { points: 5, name: "C" }, { points: 3, name: "D" }] };
+  assert.equal(proofGapLine(c), "Missing: A; B +1 more · 1 other gap");
+  assert.equal(proofGapLine({ worst: 3, gaps: [{ points: 3 }] }), "Thin: No active customer story for the module");
+  assert.deepEqual([5, 4, 3, 2, 1].map(proofTag), ["loss", "loss", "churn", "", ""]);
 });

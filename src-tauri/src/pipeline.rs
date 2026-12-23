@@ -111,6 +111,17 @@ pub struct PipelineData {
     pub assignments: std::collections::HashMap<String, Assignment>,
     /// Confluence page's modified date when `_assignments.json` was built.
     pub assignments_as_of: String,
+    /// `pmds/_voc/proof-candidates.json` passed through as text (PMD proof gap backlog, written by the weekly generator).
+    pub proof_json: Option<String>,
+    /// PMD slug -> claim / requested / declined state from `pmds/_voc/` markers (read live so a Claim shows without waiting for the generator).
+    pub proof_marks: std::collections::HashMap<String, ProofMarks>,
+}
+
+#[derive(Serialize, Default, Debug, PartialEq)]
+pub struct ProofMarks {
+    pub claimed_by: String,
+    pub requested_by: String,
+    pub declined: String,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -281,7 +292,30 @@ pub fn load(root: &Path) -> PipelineData {
             r.declined = format!("Auto: {}", r.why); // derived, no marker file; Hub hides Undo for these
         }
     }
-    PipelineData { status_json, voc, paths, assignments, assignments_as_of }
+    let proof_json = std::fs::read_to_string(root.join("pmds").join("_voc").join("proof-candidates.json")).ok();
+    let proof_marks = proof_json.as_deref().map(|t| proof_marks(root, t)).unwrap_or_default();
+    PipelineData { status_json, voc, paths, assignments, assignments_as_of, proof_json, proof_marks }
+}
+
+fn proof_marks(root: &Path, json: &str) -> std::collections::HashMap<String, ProofMarks> {
+    let dir = root.join("pmds").join("_voc");
+    let keys: Vec<String> = serde_json::from_str::<serde_json::Value>(json)
+        .ok()
+        .and_then(|v| v["candidates"].as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|c| c["key"].as_str().map(String::from))
+        .collect();
+    keys.into_iter()
+        .map(|k| {
+            let m = ProofMarks {
+                claimed_by: marker_field(&dir.join(format!("{k}.claim.json")), "by"),
+                requested_by: marker_field(&dir.join(format!("{k}.requested.json")), "by"),
+                declined: marker_field(&dir.join(format!("{k}.declined.json")), "reason"),
+            };
+            (k, m)
+        })
+        .collect()
 }
 
 /// Reruns the staleness detector and replaces `_status/intel-staleness.json`, on the owner's machine only
@@ -345,11 +379,12 @@ fn check_output(path: &Path) -> Result<(), String> {
 }
 
 /// kind: "claim" | "requested" | "declined"; `value` empty removes the marker (Release / Undo).
-pub fn set_marker(root: &Path, key: &str, kind: &str, value: &str) -> Result<(), String> {
+pub fn set_marker(root: &Path, key: &str, kind: &str, value: &str, source: &str) -> Result<(), String> {
     if !matches!(kind, "claim" | "requested" | "declined") || key.is_empty() || key.contains(['/', '\\', '.']) {
         return Err("bad marker".into());
     }
-    let dir = root.join("win-loss").join("_voc");
+    // "proof" = PMD proof backlog (pmds/_voc, keyed by PMD slug); anything else = the Win/Loss deals backlog.
+    let dir = if source == "proof" { root.join("pmds").join("_voc") } else { root.join("win-loss").join("_voc") };
     let path = dir.join(format!("{key}.{kind}.json"));
     if value.is_empty() {
         let _ = std::fs::remove_file(&path);
@@ -415,16 +450,33 @@ mod tests {
         std::fs::write(d.join("win-loss/interview-wishlist.md"), SAMPLE).unwrap();
         let side = r#"{"rows":[{"key":"urban-barn-2026-09-22","kind":"loss","type":"new_logo","account":"Urban Barn","closed":"2026-09-22"},{"key":"acme-co-2026-08-01","kind":"loss","type":"new_logo","account":"Acme Co.","closed":"2026-08-01"}]}"#;
         std::fs::write(d.join("win-loss/voc-candidates.json"), side).unwrap();
-        set_marker(&d, "urban-barn-2026-09-22", "claim", "Zac").unwrap();
-        set_marker(&d, "acme-co-2026-08-01", "declined", "Deal too small").unwrap();
+        set_marker(&d, "urban-barn-2026-09-22", "claim", "Zac", "deals").unwrap();
+        set_marker(&d, "acme-co-2026-08-01", "declined", "Deal too small", "deals").unwrap();
         let p = load(&d);
         assert_eq!(p.voc[0].claimed_by, "Zac");
         assert_eq!(p.voc[1].declined, "Deal too small");
-        set_marker(&d, "urban-barn-2026-09-22", "claim", "").unwrap();
+        set_marker(&d, "urban-barn-2026-09-22", "claim", "", "deals").unwrap();
         assert_eq!(load(&d).voc[0].claimed_by, "");
-        assert!(set_marker(&d, "../x", "claim", "a").is_err());
-        set_marker(&d, "urban-barn-2026-09-22", "requested", "Amy").unwrap();
+        assert!(set_marker(&d, "../x", "claim", "a", "deals").is_err());
+        set_marker(&d, "urban-barn-2026-09-22", "requested", "Amy", "deals").unwrap();
         assert_eq!(load(&d).voc[0].requested_by, "Amy");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn proof_markers_live_in_pmds_voc_and_do_not_touch_win_loss() {
+        let d = std::env::temp_dir().join(format!("hub-proof-{}", std::process::id()));
+        std::fs::create_dir_all(d.join("pmds/_voc")).unwrap();
+        std::fs::write(d.join("pmds/_voc/proof-candidates.json"), r#"{"candidates":[{"key":"asset-management"},{"key":"projects"}]}"#).unwrap();
+        set_marker(&d, "asset-management", "claim", "Laura", "proof").unwrap();
+        set_marker(&d, "projects", "declined", "Not a priority", "proof").unwrap();
+        let p = load(&d);
+        assert_eq!(p.proof_marks["asset-management"].claimed_by, "Laura");
+        assert_eq!(p.proof_marks["projects"].declined, "Not a priority");
+        assert!(!d.join("win-loss/_voc").exists(), "proof markers never land in the Win/Loss folder");
+        set_marker(&d, "asset-management", "claim", "", "proof").unwrap();
+        assert_eq!(load(&d).proof_marks["asset-management"].claimed_by, "");
+        assert!(set_marker(&d, "../x", "claim", "a", "proof").is_err());
         let _ = std::fs::remove_dir_all(&d);
     }
 
