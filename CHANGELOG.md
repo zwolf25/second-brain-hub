@@ -2,6 +2,11 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.29.3
+
+- **Why:** the drop-down caret shipped in 0.29.2 was drawn with two small gradients, which rendered as a squashed, notched triangle on wide selects (Pipeline and search filters, the Todos dialog) at larger font sizes. Found while verifying TD-39 item 3 (dark-mode selects) with a zoomed render.
+- **What:** `styles.css`: the caret is now one fixed-size SVG chevron (10 by 6 px, 10px from the edge, `padding-right: 28px`), grey `#666` in light and `#aaa` in dark (a second rule inside a dark `prefers-color-scheme` block). Checked in zoomed light and dark renders of the global, filter, modal, Pipeline and Todos-dialog selects with the real stylesheet; the real app was not opened. Dark-mode select and input colors were also checked by computed style: text on field is 12.6:1 in dark and 19.2:1 in light, borders present, `color-scheme` resolves to dark.
+
 ## 0.29.2
 - **Why:** feedback after installing 0.29.1: "How scores work" belongs with the PMD proof VoC backlog, not in the summary line at the top of the page. Also closes BACKLOG TD-43 (found in the TD-38 static review, 2026-12-23): the Todos `<dialog>`s behaved differently from the Auto rules modal.
 - **CI fix:** the first 0.29.2 build failed (nothing published) on clippy `cloned_ref_to_slice_refs` in a new TD-31 test (`todos.rs`, `&[t.id.clone()]` became `std::slice::from_ref(&t.id)`). CI runs `cargo clippy --all-targets -D warnings` on a newer toolchain than `cargo test` does locally. `cargo clippy` now passes locally; the `hub-release` skill step 5b0 now runs it too.

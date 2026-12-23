@@ -1840,7 +1840,7 @@ button:disabled:hover, .topbar-btn:disabled:hover { border-color: var(--line-str
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* One select look: our own caret, set in from the edge (the native arrow sat against the border). Last in the file so it wins over each select's own padding. */
+/* One select look: our own caret (fixed-size SVG, so it renders the same at every font size), set in from the edge. Last in the file so it wins over each select's own padding. The dark colour is in the dark block just below. */
 select,
 .filter-field select,
 .modal-field select,
@@ -1848,9 +1848,18 @@ select,
 #todos-view dialog select {
   appearance: none;
   -webkit-appearance: none;
-  padding-right: 2em;
-  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
-  background-position: calc(100% - 1.05em) 50%, calc(100% - 0.7em) 50%;
-  background-size: 0.35em 0.35em, 0.35em 0.35em;
+  padding-right: 28px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23666' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: right 10px center;
+  background-size: 10px 6px;
   background-repeat: no-repeat;
+}
+@media (prefers-color-scheme: dark) {
+  select,
+  .filter-field select,
+  .modal-field select,
+  .pl-vr select,
+  #todos-view dialog select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23aaa' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  }
 }
