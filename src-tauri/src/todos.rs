@@ -96,6 +96,38 @@ pub fn open(path: &Path) -> Result<Connection> {
     Ok(conn)
 }
 
+/// What the Hub knows of the aiwork schema: table and its columns (SCHEMA plus EXTRA_COLS).
+const KNOWN: [(&str, &[&str]); 4] = [
+    ("tasks", &["id", "title", "status", "project", "next_action", "ai_summary", "context_json", "created_at", "updated_at",
+                "sort_order", "remind_at", "remind_msg", "remind_sent_at"]),
+    ("task_links", &["task_id", "kind", "ref"]),
+    ("notes", &["id", "task_id", "ts", "text"]),
+    ("id_seq", &["prefix", "n"]),
+];
+
+/// Tables or columns the Hub does not know (a newer aiwork wrote them). Empty = safe to write.
+pub fn unknown_schema(conn: &Connection) -> Result<Vec<String>> {
+    let mut out = Vec::new();
+    let tables: Vec<String> = conn.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")?
+        .query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    for t in tables {
+        let Some((_, known)) = KNOWN.iter().find(|(n, _)| *n == t) else { out.push(format!("table {t}")); continue };
+        let cols: Vec<String> = conn.prepare(&format!("PRAGMA table_info({t})"))?.query_map([], |r| r.get(1))?.collect::<Result<_, _>>()?;
+        out.extend(cols.into_iter().filter(|c| !known.contains(&c.as_str())).map(|c| format!("column {t}.{c}")));
+    }
+    Ok(out)
+}
+
+/// Writes stop when the file comes from a newer aiwork: an old Hub could drop or mangle fields it cannot see.
+/// Reading still works. Runs before every write, so a schema change while the Hub is open is caught too.
+fn ensure_writable(conn: &Connection) -> Result<()> {
+    let u = unknown_schema(conn)?;
+    if !u.is_empty() {
+        bail!("Todos are read-only: this database comes from a newer aiwork ({}). Update the Hub to edit them.", u.join(", "));
+    }
+    Ok(())
+}
+
 const SELECT: &str = "SELECT t.id,t.title,t.status,t.project,
   (SELECT text FROM notes n WHERE n.task_id=t.id ORDER BY n.id DESC LIMIT 1),
   (SELECT COUNT(*) FROM notes n WHERE n.task_id=t.id),
@@ -137,6 +169,7 @@ fn slugify(title: &str) -> String {
 }
 
 pub fn create(conn: &mut Connection, title: &str, note: Option<&str>, status: &str, remind_at: Option<&str>, remind_msg: Option<&str>) -> Result<Task> {
+    ensure_writable(conn)?;
     let title = title.trim();
     if title.is_empty() {
         bail!("title is empty");
@@ -165,6 +198,7 @@ pub fn create(conn: &mut Connection, title: &str, note: Option<&str>, status: &s
 }
 
 pub fn update(conn: &mut Connection, id: &str, p: &Patch) -> Result<Task> {
+    ensure_writable(conn)?;
     let id = id.trim().to_lowercase();
     let cur = get(conn, &id)?.with_context(|| format!("no such todo: {id}"))?;
     let tx = conn.transaction()?;
@@ -204,6 +238,7 @@ pub fn update(conn: &mut Connection, id: &str, p: &Patch) -> Result<Task> {
 
 /// Drag-and-drop: set the status, then renumber `ids` (the new order of that status's list) 1..n. Done is never ordered.
 pub fn reorder(conn: &mut Connection, id: &str, status: &str, ids: &[String]) -> Result<()> {
+    ensure_writable(conn)?;
     if !STATUSES.contains(&status) {
         bail!("bad status: {status}");
     }
@@ -227,6 +262,7 @@ pub fn reorder(conn: &mut Connection, id: &str, status: &str, ids: &[String]) ->
 
 /// Hard delete: the task, its notes and links. Irreversible; the UI confirms first.
 pub fn delete(conn: &mut Connection, id: &str) -> Result<bool> {
+    ensure_writable(conn)?;
     let id = id.trim().to_lowercase();
     let tx = conn.transaction()?;
     tx.execute("DELETE FROM notes WHERE task_id=?1", [&id])?;
@@ -244,6 +280,7 @@ pub fn due(conn: &Connection) -> Result<Vec<Task>> {
 }
 
 pub fn mark_sent(conn: &Connection, id: &str) -> Result<()> {
+    ensure_writable(conn)?;
     conn.execute(&format!("UPDATE tasks SET remind_sent_at={NOW} WHERE id=?1"), [id.trim().to_lowercase()])?;
     Ok(())
 }
@@ -256,6 +293,30 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let c = open(&d.path().join("t.db")).unwrap();
         (d, c)
+    }
+
+    #[test]
+    fn newer_schema_blocks_writes_but_not_reads() {
+        let (_d, mut c) = db();
+        let t = create(&mut c, "keep me", None, "open", None, None).unwrap();
+        assert!(unknown_schema(&c).unwrap().is_empty());
+        c.execute("ALTER TABLE tasks ADD COLUMN priority TEXT", []).unwrap();
+        assert_eq!(unknown_schema(&c).unwrap(), vec!["column tasks.priority"]);
+        assert_eq!(list(&c).unwrap().len(), 1); // reads still work
+        let msg = |e: anyhow::Error| e.to_string();
+        assert!(msg(create(&mut c, "x", None, "open", None, None).unwrap_err()).contains("read-only"));
+        assert!(update(&mut c, &t.id, &Patch { title: Some("y".into()), ..Default::default() }).is_err());
+        assert!(reorder(&mut c, &t.id, "open", &[t.id.clone()]).is_err());
+        assert!(delete(&mut c, &t.id).is_err());
+        assert!(mark_sent(&c, &t.id).is_err());
+        assert_eq!(get(&c, &t.id).unwrap().unwrap().title, "keep me");
+    }
+
+    #[test]
+    fn unknown_table_also_blocks() {
+        let (_d, c) = db();
+        c.execute("CREATE TABLE task_deps (a TEXT, b TEXT)", []).unwrap();
+        assert_eq!(unknown_schema(&c).unwrap(), vec!["table task_deps"]);
     }
 
     #[test]

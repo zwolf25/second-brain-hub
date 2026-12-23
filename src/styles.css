@@ -3,6 +3,7 @@
   --text: #0f0f0f;
   --surface: #fff;
   --panel: #fff;
+  --on-accent: #fff; /* text on filled accent, red and dark badges: white in both themes */
   --inset: #f6f6f6;
   --canvas: #fbfbfb;
   --fill: #eee;
@@ -186,7 +187,7 @@ body {
 
 .filter-count {
   background: var(--accent-fill);
-  color: #fff;
+  color: var(--on-accent);
   border-radius: 999px;
   padding: 0 0.45em;
   font-size: var(--fs-sm);
@@ -314,7 +315,7 @@ body {
   flex: 1;
   background: var(--accent-fill);
   border-color: var(--accent-fill);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -328,7 +329,7 @@ body {
   padding: 0 0.5em;
   border-radius: 999px;
   background: var(--badge-ok);
-  color: #fff;
+  color: var(--on-accent);
   font-size: var(--fs-xs);
   font-weight: 600;
   vertical-align: middle;
@@ -340,7 +341,7 @@ body {
   padding: 0 0.5em;
   border-radius: 999px;
   background: var(--badge-muted);
-  color: #fff;
+  color: var(--on-accent);
   font-size: var(--fs-xs);
   font-weight: 600;
   vertical-align: middle;
@@ -648,7 +649,7 @@ button:hover {
 .skill-run-btn:hover {
   background: var(--accent-fill);
   border-color: var(--accent-fill);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .show-all-row {
@@ -671,7 +672,7 @@ button:hover {
 .show-all-btn:hover {
   background: var(--accent-fill);
   border-color: var(--accent-fill);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .skill-plugin {
@@ -735,7 +736,7 @@ button:hover {
   top: calc(100% + 6px);
   right: 0;
   background: var(--tip-bg);
-  color: #fff;
+  color: var(--on-accent);
   font-size: var(--fs-xs);
   line-height: 1.3;
   padding: 0.4em 0.65em;
@@ -1188,7 +1189,7 @@ body.refreshing main > section:not(.hidden) { opacity: 0.5; transition: opacity 
   .skill-run-btn:hover {
     background: var(--accent-fill);
     border-color: var(--accent-fill);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   .topbar-btn {
@@ -1346,7 +1347,7 @@ label.transcripts-toggle {
   max-width: min(36em, 90vw);
   padding: 0.7em 1.1em;
   background: var(--tip-bg);
-  color: #fff;
+  color: var(--on-accent);
   border-radius: 8px;
   box-shadow: var(--shadow-md);
   cursor: pointer;
@@ -1514,7 +1515,7 @@ label.transcripts-toggle {
   margin-left: auto;
   font-size: var(--fs-xs);
   background: var(--dot-bad);
-  color: #fff;
+  color: var(--on-accent);
   border-radius: 8px;
   padding: 0 6px;
 }
@@ -1548,7 +1549,7 @@ label.transcripts-toggle {
 .pl-vh { display: flex; gap: 0.8em; align-items: baseline; }
 .pl-chips { display: flex; gap: 0.5em; flex-wrap: wrap; align-items: center; margin: 0.5em 0; }
 .pl-chip { border: 1px solid var(--line-strong); border-radius: 12px; background: none; padding: 2px 10px; cursor: pointer; color: var(--text-soft); font: inherit; font-size: var(--fs-sm); }
-.pl-chip.on { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; }
+.pl-chip.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .pl-me { margin-left: auto; } .pl-me input { width: 8em; }
 .pl-tag { border-radius: 4px; padding: 0 6px; font-size: var(--fs-sm); background: var(--fill); color: var(--text-soft); }
 .pl-tag.loss { background: var(--red-bg); color: var(--red-fg); } .pl-tag.win { background: var(--ok-bg); color: var(--ok-fg); } .pl-tag.churn { background: var(--warn-bg); color: var(--warn-fg); }
@@ -1590,7 +1591,6 @@ label.transcripts-toggle {
 .pl-vr > div:last-child { flex: 0 0 auto; max-width: 12em; }
 
 @media (prefers-color-scheme: dark) {
-  .pl-next { color: #e6e9ef; }
   .pl-dot { background: #666; }
 }
 
@@ -1767,7 +1767,7 @@ label.transcripts-toggle {
 .result-section { font-size: var(--fs-sm); opacity: 0.7; margin: 2px 0; }
 
 /* Doctor page */
-.doctor-primary { background: var(--accent-fill); color: #fff; border-color: var(--accent-fill); }
+.doctor-primary { background: var(--accent-fill); color: var(--on-accent); border-color: var(--accent-fill); }
 .doctor-banner { display: flex; gap: 1em; align-items: center; border-radius: 12px; padding: 1em 1.2em; margin-bottom: 0.9em; }
 .doctor-banner.red { background: var(--red-bg); color: var(--red-fg); }
 .doctor-banner.yellow { background: var(--warn-bg); color: var(--warn-fg); }
@@ -1782,7 +1782,7 @@ label.transcripts-toggle {
 .modal-rule { width: min(640px, 94vw); max-height: 88vh; overflow: auto; }
 .rule-step { border-top: 1px solid var(--line-soft); padding: 0.7em 0; }
 .rule-step-title { font-weight: 600; margin-bottom: 0.5em; display: flex; gap: 0.5em; align-items: center; }
-.rule-step-title > span { background: var(--accent-text); color: #fff; width: 1.5em; height: 1.5em; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sm); }
+.rule-step-title > span { background: var(--accent-text); color: var(--on-accent); width: 1.5em; height: 1.5em; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: var(--fs-sm); }
 .scope-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em; margin-bottom: 0.7em; }
 .scope-card { display: flex; gap: 0.6em; align-items: flex-start; text-align: left; border: 1px solid var(--line); border-radius: 8px; padding: 0.6em 0.8em; background: var(--panel); cursor: pointer; font: inherit; color: var(--text); }
 .scope-card.on { border-color: var(--accent-text); background: var(--hover); box-shadow: 0 0 0 1px var(--accent-text); }
