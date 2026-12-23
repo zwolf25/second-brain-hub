@@ -306,7 +306,7 @@ mod tests {
         let msg = |e: anyhow::Error| e.to_string();
         assert!(msg(create(&mut c, "x", None, "open", None, None).unwrap_err()).contains("read-only"));
         assert!(update(&mut c, &t.id, &Patch { title: Some("y".into()), ..Default::default() }).is_err());
-        assert!(reorder(&mut c, &t.id, "open", &[t.id.clone()]).is_err());
+        assert!(reorder(&mut c, &t.id, "open", std::slice::from_ref(&t.id)).is_err());
         assert!(delete(&mut c, &t.id).is_err());
         assert!(mark_sent(&c, &t.id).is_err());
         assert_eq!(get(&c, &t.id).unwrap().unwrap().title, "keep me");
