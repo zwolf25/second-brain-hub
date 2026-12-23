@@ -10,6 +10,7 @@ mod graph;
 mod index;
 mod logging;
 mod onedrive;
+mod packs;
 mod pipeline;
 mod plugins;
 mod render;
@@ -489,7 +490,7 @@ fn check_plugin_drift(app: &AppHandle) {
         return;
     };
     let installed_path = home.join(".claude/plugins/installed_plugins.json");
-    let drift = plugins::check_drift(root, &installed_path);
+    let drift = plugins::check_drift(root, &installed_path, &home.join(".claude/settings.json"));
     tracing::info!("plugin drift: {} plugin(s) behind", drift.len());
     *state.plugin_drift.lock_recover() = drift;
 }
@@ -1007,6 +1008,27 @@ fn get_skills(state: State<Arc<AppState>>) -> Vec<skills::SkillInfo> {
     skills::list_skills(root)
 }
 
+/// Packs (one per plugin) with on/off state; None means the catalog is unreadable and the
+/// page falls back to the flat skill list with no switches.
+#[tauri::command]
+fn get_packs(state: State<Arc<AppState>>) -> Option<Vec<packs::PackInfo>> {
+    let shared_raw_path = state.config.lock_recover().shared_raw_path.clone();
+    let root = shared_raw_path.as_deref().and_then(|p| p.parent())?;
+    packs::list_packs(root, &config::dirs_home()?)
+}
+
+/// Turn a pack on or off (see `packs::set_enabled` for the rules). Returns the refreshed pack list.
+#[tauri::command]
+async fn set_pack_enabled(state: State<'_, Arc<AppState>>, plugin: String, enable: bool) -> Result<Vec<packs::PackInfo>, String> {
+    let shared_raw_path = state.config.lock_recover().shared_raw_path.clone();
+    let root = shared_raw_path.as_deref().and_then(|p| p.parent()).ok_or("No shared vault is set up.")?.to_path_buf();
+    let home = config::dirs_home().ok_or("Couldn't find your home folder.")?;
+    let claude = todos_setup::claude_bin();
+    tauri::async_runtime::spawn_blocking(move || packs::set_enabled(&root, &home, &claude, &plugin, enable))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Stems of a wiki family (the hub plus its children), or None for "all wikis".
 fn family_filter(state: &AppState, family: Option<String>) -> Option<std::collections::HashSet<String>> {
     let hub = family.filter(|f| !f.is_empty())?;
@@ -1468,6 +1490,8 @@ pub fn run() {
             restart_onedrive,
             refresh_plugin_drift,
             get_skills,
+            get_packs,
+            set_pack_enabled,
             render_markdown,
             can_edit_markdown,
             get_link_health,

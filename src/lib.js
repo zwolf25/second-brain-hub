@@ -526,3 +526,85 @@ export function todoUndoPatch(before) {
 
 /** Heading text with markdown marks removed, for matching an indexed section name to a rendered heading. */
 export const plainHeading = (s) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`\[\]]/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** Skills page, By pack view. `test(text)` says whether the search matches that text; an empty query keeps every pack and skill.
+ *  A pack whose label or description matches keeps all its skills; otherwise only its matching skills show, and a pack with none is dropped. */
+export function packView(packs, q, test) {
+  if (!q) return packs.map((pack) => ({ pack, skills: pack.skills, searched: false }));
+  return packs.flatMap((pack) => {
+    if (test(`${pack.label} ${pack.description}`)) return [{ pack, skills: pack.skills, searched: true }];
+    const skills = pack.skills.filter((s) => test(`${s.name} ${s.description}`));
+    return skills.length ? [{ pack, skills, searched: true }] : [];
+  });
+}
+
+/** Status pill for a pack: Core is always on, an off or missing pack says so. */
+export function packPill(p) {
+  if (p.core) return { cls: "lock", text: "Always on" };
+  if (p.state === "off") return { cls: "off", text: "Off" };
+  if (p.state === "not_installed") return { cls: "off", text: "Not installed" };
+  return { cls: "on", text: "On" };
+}
+
+/** What to tell the user about an off or missing pack. Read-only for now: the command is shown, not run. */
+export function packHint(p) {
+  if (p.state === "off") return `Off. Switch it on with: claude plugin enable ${p.plugin}@sc-pm-skills, then start a new session.`;
+  if (p.state === "not_installed") return `Not installed. See ONBOARDING section 3a, or ask Claude to run skill-finder.`;
+  return "";
+}
+
+/** Confirm text for turning a pack on or off. Off tells the user what they lose; on names any prerequisite. */
+export function packConfirm(p, enable) {
+  const n = `${p.skills.length} skill${p.skills.length === 1 ? "" : "s"}`;
+  if (enable) {
+    const need = p.prerequisites ? ` It needs: ${p.prerequisites}.` : "";
+    return { title: `Turn on ${p.label}?`, message: `${n} will be available in new Claude sessions.${need}`, okLabel: "Turn on" };
+  }
+  return { title: `Turn off ${p.label}?`, message: `${n} will disappear from new Claude sessions. Nothing is deleted; you can turn it back on here.`, okLabel: "Turn off" };
+}
+
+/** A pack gets a switch unless it is Core or not installed (the Hub never runs `claude plugin install`). */
+export const packSwitchable = (p) => !p.core && (p.state === "on" || p.state === "off");
+
+/**
+ * Which pack a launch command needs, and what to do about it. Only slash commands are checked:
+ * `/plugin:skill` names its plugin, `/skill` is looked up in the catalog. Anything else (prose
+ * prompts, personal skills the catalog does not list) launches untouched. Never blocks on a missing catalog.
+ * Returns {action: "launch"} | {action: "enable"|"core_off"|"not_installed", pack}.
+ */
+export function launchGuard(command, packs) {
+  const m = /^\/([\w-]+)(?::([\w-]+))?/.exec(String(command || ""));
+  if (!m || !Array.isArray(packs)) return { action: "launch" };
+  const pack = m[2]
+    ? packs.find((p) => p.plugin === m[1])
+    : packs.find((p) => p.skills.some((s) => s.name === m[1]));
+  if (!pack || pack.state === "on") return { action: "launch" };
+  if (pack.state === "not_installed") return { action: "not_installed", pack };
+  return { action: pack.core ? "core_off" : "enable", pack };
+}
+
+/** Newest skills by the catalog's `added` date (skills without one are ignored). Ties keep catalog order. */
+export function recentSkills(packs, n = 3) {
+  return packs
+    .flatMap((pack) => pack.skills.filter((s) => s.added).map((skill) => ({ pack, skill })))
+    .sort((a, b) => (a.skill.added < b.skill.added ? 1 : a.skill.added > b.skill.added ? -1 : 0))
+    .slice(0, n);
+}
+
+const SUGGEST = "/second-brain-skills:submit-suggestion";
+/** Prompt that starts submit-suggestion mode B (feedback on one skill). The chat has no history of using it, so Claude must ask. */
+export function suggestUpdatePrompt(plugin, name, description) {
+  return `${SUGGEST} skill-feedback for ${plugin}:${name}. I started from the Second Brain Hub, so this chat has no history of using it. Ask me what I want changed, and if it came from an earlier session, which one. Draft the suggestion for me to review before anything is filed.\nSkill description: "${description || ""}"`;
+}
+/** Prompt for mode C (new skill). `close` = skills the search found, so Claude checks for a duplicate first. */
+export function suggestNewPrompt(query, close = []) {
+  let t = `${SUGGEST} new-skill. I started from the Second Brain Hub's Skills page.`;
+  const q = (query || "").trim();
+  if (q) {
+    t += ` I searched for "${q}"`;
+    t += close.length
+      ? ` and saw: ${close.map((s) => s.name).join(", ")}. Check whether one of these already covers what I want, or is close. If close, file feedback on it instead of a new skill.`
+      : " and nothing fit. Check whether an existing skill already does this, or is close, before we file a new one.";
+  } else t += " Check whether an existing skill already does what I describe before we file a new one.";
+  return t + " Then ask me what the skill should do and show the draft before filing.";
+}

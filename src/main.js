@@ -2,7 +2,7 @@ import { initDoctor, showDoctorView, doctorWorst, refreshDoctor } from "./doctor
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
 import { initTodos, showTodosView, refreshTodos } from "./todos.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
-import { plainHeading, STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName, proofBuild, proofGapLine, proofTag, PROOF_LABELS, PROOF_TIERS } from "./lib.js";
+import { plainHeading, STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName, proofBuild, proofGapLine, proofTag, PROOF_LABELS, PROOF_TIERS, packView, packPill, packHint, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt, packConfirm, packSwitchable } from "./lib.js";
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -1706,11 +1706,17 @@ const skillsUpdateBanner = document.querySelector("#update-banner");
 const skillsUpdateBannerCount = document.querySelector("#update-banner-count");
 const SKILLS_RECENT_COUNT = 8;
 let allSkills = [];
+let allPacks = null; // null = the catalog is unreadable: flat skill list, no pack view
+let skillsMode = "packs";
+const openPacks = new Set();
+const skillsModeBar = document.querySelector("#skills-mode");
+const skillsHint = document.querySelector("#skills-hint");
 
+const NO_MATCH = '<li class="no-results">No skills match that search.<div class="no-results-cta"><span class="muted">Not here? Tell the owner what you need.</span> <button class="suggest-new-btn">Suggest a new skill</button></div></li>';
 function renderSkillRows(rows, showMoreBtn = false) {
   skillsList.innerHTML = "";
   if (rows.length === 0) {
-    skillsList.innerHTML = '<li class="no-results">No skills match that search.</li>';
+    skillsList.innerHTML = NO_MATCH;
     return;
   }
   for (const skill of rows) {
@@ -1720,7 +1726,7 @@ function renderSkillRows(rows, showMoreBtn = false) {
     li.innerHTML = `
       <div class="skill-row-head">
         <span class="skill-name">${escapeHtml(skill.name)}${isNew ? '<span class="badge-new">New</span>' : ""}</span>
-        <button class="skill-run-btn" data-skill="${escapeHtml(skill.name)}">Run</button>
+        <span class="skill-actions"><button class="skill-suggest-btn" data-sug-plugin="${escapeHtml(skill.plugin)}" data-sug-name="${escapeHtml(skill.name)}" title="Opens Claude Code to suggest a change to this skill">Suggest update</button><button class="skill-run-btn" data-skill="${escapeHtml(skill.name)}">Run</button></span>
       </div>
       <span class="skill-plugin">${escapeHtml(skill.plugin)}</span>
       <p class="skill-desc">${escapeHtml(skill.description)}</p>
@@ -1743,39 +1749,158 @@ function renderSkillsDefault() {
 let synonymGroups = [];
 invoke("get_synonyms").then((g) => (synonymGroups = g)).catch(() => {});
 
+function packRows(rows, q) {
+  skillsList.innerHTML = "";
+  if (!rows.length) {
+    skillsList.innerHTML = NO_MATCH;
+    return;
+  }
+  for (const { pack: p, skills, searched } of rows) {
+    const pill = packPill(p), hint = packHint(p);
+    const li = document.createElement("li");
+    li.className = "pack" + (searched || openPacks.has(p.plugin) ? " open" : "");
+    li.dataset.pack = p.plugin;
+    li.innerHTML = `
+      <div class="pack-head" role="button" tabindex="0" aria-expanded="${searched || openPacks.has(p.plugin)}">
+        <span class="pack-caret" aria-hidden="true">▸</span>
+        ${packSwitchable(p) ? `<label class="pack-sw" title="${p.state === "on" ? "Turn off" : "Turn on"}"><input type="checkbox" data-pack-sw="${escapeHtml(p.plugin)}" ${p.state === "on" ? "checked" : ""} aria-label="${escapeHtml(p.label)} on or off" /><i></i></label>` : ""}
+        <div class="pack-main">
+          <div class="pack-title">${escapeHtml(p.label)} <span class="pack-pill ${pill.cls}">${pill.text}</span></div>
+          <div class="pack-sub">${escapeHtml(p.description)}</div>
+        </div>
+        <span class="pack-count">${skills.length} skill${skills.length === 1 ? "" : "s"}</span>
+      </div>
+      <div class="pack-body">
+        ${hint ? `<p class="pack-hint">${escapeHtml(hint)}</p>` : ""}
+        ${p.prerequisites ? `<p class="hint muted">Needs: ${escapeHtml(p.prerequisites)}</p>` : ""}
+        <ul class="skills-list">${skills.map((s) => `<li class="skill-row"><div class="skill-row-head"><span class="skill-name">${escapeHtml(s.name)}</span><span class="skill-actions"><button class="skill-suggest-btn" data-sug-plugin="${escapeHtml(p.plugin)}" data-sug-name="${escapeHtml(s.name)}" title="Opens Claude Code to suggest a change to this skill">Suggest update</button>${p.state === "on" ? `<button class="skill-run-btn" data-skill="${escapeHtml(s.name)}">Run</button>` : ""}</span></div><p class="skill-desc">${escapeHtml(s.description)}</p></li>`).join("")}</ul>
+      </div>`;
+    skillsList.appendChild(li);
+  }
+}
+
+const packMsg = document.querySelector("#pack-msg");
+function showPackMsg(text, bad) {
+  packMsg.textContent = text;
+  packMsg.classList.toggle("hidden", !text);
+  packMsg.classList.toggle("pack-msg-bad", !!bad);
+}
+
+skillsList.addEventListener("change", async (e) => {
+  const box = e.target.closest?.("input[data-pack-sw]");
+  if (!box) return;
+  const p = allPacks.find((x) => x.plugin === box.dataset.packSw), enable = box.checked;
+  const c = packConfirm(p, enable);
+  if (!(await confirmDialog(c.message, { title: c.title, okLabel: c.okLabel, cancelLabel: "Cancel" }))) { box.checked = !enable; return; }
+  box.disabled = true;
+  try {
+    allPacks = await invoke("set_pack_enabled", { plugin: p.plugin, enable });
+    showPackMsg(`${p.label} is ${enable ? "on" : "off"}. This applies to new Claude sessions: start a new one to see it.`, false);
+  } catch (err) {
+    box.checked = !enable;
+    showPackMsg(String(err), true);
+  }
+  applySkillsSearch();
+});
+
+const skillsRecent = document.querySelector("#skills-recent");
+function renderRecent(q) {
+  const items = allPacks && skillsMode === "packs" && !q ? recentSkills(allPacks) : [];
+  skillsRecent.classList.toggle("hidden", !items.length);
+  skillsRecent.innerHTML = items.length
+    ? `<h3>Recently added</h3><ul class="skills-list">${items.map(({ pack: p, skill: s }) => `<li class="skill-row"><div class="skill-row-head"><span class="skill-name">${escapeHtml(s.name)}</span> <span class="pack-pill ${packPill(p).cls}">${escapeHtml(p.label)}${p.state === "on" || p.core ? "" : ` · ${packPill(p).text}`}</span><span class="muted">${escapeHtml(s.added)}</span><span class="skill-actions"><button class="skill-suggest-btn" data-sug-plugin="${escapeHtml(p.plugin)}" data-sug-name="${escapeHtml(s.name)}" title="Opens Claude Code to suggest a change to this skill">Suggest update</button>${p.state === "on" ? `<button class="skill-run-btn" data-skill="${escapeHtml(s.name)}">Run</button>` : ""}</span></div><div class="skill-desc">${escapeHtml(s.description)}</div></li>`).join("")}</ul>`
+    : "";
+}
+skillsRecent.addEventListener("click", (e) => skillBtnClick(e));
+
 function applySkillsSearch() {
   const q = skillsSearchInput.value.trim();
+  renderRecent(q);
+  if (allPacks && skillsMode === "packs") {
+    const alts = q ? synonymAlts(q, synonymGroups) : [];
+    packRows(packView(allPacks, q, (t) => alts.some((a) => fuzzyScore(a, t) !== null)), q);
+    return;
+  }
   if (!q) {
     renderSkillsDefault();
     return;
   }
-  const scored = allSkills
+  renderSkillRows(scoreSkills(q));
+}
+
+function scoreSkills(q) {
+  if (!q) return [];
+  return allSkills
     .map((s) => ({ s, score: synonymAlts(q, synonymGroups).map((a) => fuzzyScore(a, `${s.name} ${s.plugin} ${s.description}`)).filter((x) => x !== null).sort((a, b) => a - b)[0] ?? null }))
     .filter((m) => m.score !== null)
     .sort((a, b) => a.score - b.score)
     .map((m) => m.s);
-  renderSkillRows(scored);
 }
 
 async function showSkillsView() {
   allSkills = await invoke("get_skills"); // already sorted newest-first
+  allPacks = await invoke("get_packs").catch(() => null);
+  skillsModeBar.classList.toggle("hidden", !allPacks);
+  if (!allPacks) skillsMode = "all";
+  skillsHint.textContent = allPacks
+    ? "Packs group skills by plugin. Type to search every skill, including packs that are switched off."
+    : "The pack list could not be read, so this shows every skill with no pack view. The vault file skills-repo/skills-catalog.json is missing or unreadable: check that OneDrive has synced it.";
   skillsSearchInput.value = "";
-  renderSkillsDefault(); // re-entering the page always resets to the default 8
+  showPackMsg("");
+  applySkillsSearch(); // re-entering the page always resets to the default view
   showView("skills");
   skillsSearchInput.focus();
 }
 
 skillsSearchInput.addEventListener("input", applySkillsSearch);
 
+skillsModeBar.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-mode]");
+  if (!b) return;
+  skillsMode = b.dataset.mode;
+  for (const x of skillsModeBar.querySelectorAll("button")) {
+    x.classList.toggle("on", x === b);
+    x.setAttribute("aria-pressed", String(x === b));
+  }
+  applySkillsSearch();
+});
+
+function togglePack(head) {
+  const li = head.closest(".pack");
+  const open = li.classList.toggle("open");
+  head.setAttribute("aria-expanded", String(open));
+  if (open) openPacks.add(li.dataset.pack); else openPacks.delete(li.dataset.pack);
+}
+skillsList.addEventListener("keydown", (e) => {
+  const head = e.target.closest?.(".pack-head");
+  if (head && e.target === head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); togglePack(head); }
+});
+
 skillsList.addEventListener("click", (e) => {
+  if (e.target.closest(".pack-sw")) return; // the switch is handled by its change event, it must not open or close the card
+  const head = e.target.closest(".pack-head");
+  if (head) { togglePack(head); return; }
   if (e.target.closest(".show-all-btn")) {
     renderSkillRows(allSkills);
     skillsList.children[SKILLS_RECENT_COUNT]?.scrollIntoView({ behavior: "smooth", block: "start" });
     return;
   }
-  const btn = e.target.closest(".skill-run-btn");
-  if (btn) launchClaudeCommand(`/${btn.dataset.skill}`);
+  skillBtnClick(e);
 });
+
+// Run / Suggest buttons on any skill row. The Hub sends nothing itself: Claude opens with the prompt filled in.
+function skillBtnClick(e) {
+  const run = e.target.closest(".skill-run-btn");
+  if (run) return launchClaudeCommand(`/${run.dataset.skill}`);
+  const sug = e.target.closest(".skill-suggest-btn");
+  if (sug) {
+    const { sugPlugin: plugin, sugName: name } = sug.dataset;
+    const desc = allSkills.find((s) => s.name === name)?.description ?? allPacks?.flatMap((p) => p.skills).find((s) => s.name === name)?.description;
+    return launchClaudeCommand(suggestUpdatePrompt(plugin, name, desc));
+  }
+  if (e.target.closest(".suggest-new-btn")) launchClaudeCommand(suggestNewPrompt(skillsSearchInput.value, scoreSkills(skillsSearchInput.value.trim()).slice(0, 3)));
+}
+document.querySelector("#suggest-new-btn").addEventListener("click", skillBtnClick);
 
 // Header Refresh indicator, the same on every page: the visible page fades and a bar runs under the header until every
 // refresh job started by the click has finished (not only the reindex). Only the click starts it, so the short background
@@ -2187,9 +2312,27 @@ updateBtns.forEach((b) => b.addEventListener("click", installUpdate));
 // folder as untrusted and re-prompts "Trust this workspace?" every time.
 // wiki-builder/inbox-review are global skills on absolute paths, so no cwd
 // is needed (same fix already proven in the ZacAI Dashboard's own deep links).
-function launchClaudeCommand(command) {
+function openClaudeUrl(command) {
   const url = `claude://code/new?q=${encodeURIComponent(command)}`;
   openUrl(url).catch((e) => notifyError(`Couldn't open Claude Desktop:\n${e}`));
+}
+
+// Every launch goes through here: a skill whose pack is switched off would not exist in the new session.
+async function launchClaudeCommand(command) {
+  const packs = await invoke("get_packs").catch(() => null);
+  const g = launchGuard(command, packs);
+  if (g.action === "launch") return openClaudeUrl(command);
+  const { pack } = g;
+  if (g.action === "not_installed") return notifyError(`${pack.label} is not installed on this machine, so this skill is not available. Run the Second Brain doctor to install it.`);
+  if (g.action === "core_off") return notifyError(`${pack.label} is switched off, but it must stay on. Run: claude plugin enable ${pack.plugin}@sc-pm-skills, then try again.`);
+  const c = packConfirm(pack, true);
+  if (!(await confirmDialog(`${pack.label} is switched off, so this skill is not available. ${c.message}`, { title: `${c.title}`, okLabel: "Turn on and open", cancelLabel: "Cancel" }))) return;
+  try {
+    allPacks = await invoke("set_pack_enabled", { plugin: pack.plugin, enable: true });
+  } catch (err) {
+    return notifyError(String(err));
+  }
+  openClaudeUrl(command);
 }
 
 rawBadge.addEventListener("click", () => launchClaudeCommand("/wiki-builder"));

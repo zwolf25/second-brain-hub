@@ -434,9 +434,12 @@
           <button id="update-banner-btn" class="topbar-btn">Update in Claude Code</button><button id="update-banner-refresh-btn" class="topbar-btn" title="Re-check whether the plugins are still behind">Refresh</button>
         </div>
         <div class="skills-search-row">
-          <input id="skills-search" type="search" placeholder="Search all skills…" autocomplete="off" />
-          <p class="hint muted">Type to search every skill; clear the box to see the 8 most recent, then use “Show all skills” to browse the rest.</p>
+          <div class="skills-search-line"><input id="skills-search" type="search" placeholder="Search all skills…" autocomplete="off" /><button class="suggest-new-btn" id="suggest-new-btn" title="Opens Claude Code to file a suggestion for a new shared skill">Suggest a new skill</button></div>
+          <span class="seg" id="skills-mode" role="group" aria-label="Skills view"><button class="topbar-btn on" data-mode="packs" aria-pressed="true">By pack</button><button class="topbar-btn" data-mode="all" aria-pressed="false">All skills</button></span>
+          <p class="hint muted" id="skills-hint">Packs group skills by plugin. Type to search every skill, including packs that are switched off.</p>
         </div>
+        <div id="skills-recent" class="recent-box hidden" aria-label="Recently added skills"></div>
+        <p id="pack-msg" class="pack-msg hidden" role="status"></p>
         <ul id="skills-list" class="skills-list"></ul>
       </section>
 

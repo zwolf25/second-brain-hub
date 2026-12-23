@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { plainHeading, todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts } from "./lib.js";
+import { plainHeading, todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, packView, packPill, packHint, packConfirm, packSwitchable, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -463,4 +463,73 @@ test("plainHeading: raw markdown heading and rendered text compare equal", () =>
   assert.equal(plainHeading("Add-on **bundles**"), plainHeading("Add-on bundles"));
   assert.equal(plainHeading("See [pricing](pricing.md)  rules"), "see pricing rules");
   assert.equal(plainHeading("`code_name` _x_"), plainHeading("code_name x")); // underscores go from both sides
+});
+
+test("packView: empty query keeps all; label hit keeps all skills; skill hit trims; no hit drops the pack", () => {
+  const packs = [
+    { plugin: "a", label: "Alpha", description: "first", core: false, state: "on", skills: [{ name: "x", description: "do x" }, { name: "y", description: "do y" }] },
+    { plugin: "b", label: "Beta", description: "second", core: false, state: "off", skills: [{ name: "z", description: "do z" }] },
+  ];
+  const has = (q) => (t) => t.toLowerCase().includes(q);
+  assert.equal(packView(packs, "", has("")).length, 2);
+  assert.deepEqual(packView(packs, "alpha", has("alpha")).map((r) => r.skills.length), [2]);
+  const r = packView(packs, "do y", has("do y"));
+  assert.equal(r.length, 1);
+  assert.deepEqual(r[0].skills.map((s) => s.name), ["y"]);
+  assert.equal(packView(packs, "nope", has("nope")).length, 0);
+});
+
+test("packPill and packHint: core, on, off, not installed", () => {
+  assert.deepEqual(packPill({ core: true, state: "on" }), { cls: "lock", text: "Always on" });
+  assert.equal(packPill({ state: "off" }).text, "Off");
+  assert.equal(packPill({ state: "not_installed" }).text, "Not installed");
+  assert.equal(packPill({ state: "on" }).cls, "on");
+  assert.match(packHint({ state: "off", plugin: "p" }), /claude plugin enable p@sc-pm-skills/);
+  assert.equal(packHint({ state: "on" }), "");
+});
+
+test("packConfirm and packSwitchable", () => {
+  const p = { label: "ROI model", prerequisites: "LibreOffice", core: false, state: "off", skills: [{}, {}, {}] };
+  assert.match(packConfirm(p, true).message, /3 skills.*needs: LibreOffice/i);
+  assert.equal(packConfirm(p, false).okLabel, "Turn off");
+  assert.match(packConfirm({ ...p, skills: [{}] }, false).message, /1 skill will/);
+  assert.equal(packSwitchable(p), true);
+  assert.equal(packSwitchable({ ...p, core: true }), false);
+  assert.equal(packSwitchable({ ...p, state: "not_installed" }), false);
+});
+
+test("launchGuard checks the pack of a slash command only", () => {
+  const sk = (n) => ({ name: n });
+  const packs = [
+    { plugin: "a", label: "A", state: "on", core: false, skills: [sk("a-one")] },
+    { plugin: "b", label: "B", state: "off", core: false, skills: [sk("b-one")] },
+    { plugin: "c", label: "C", state: "not_installed", core: false, skills: [sk("c-one")] },
+    { plugin: "k", label: "K", state: "off", core: true, skills: [sk("k-one")] },
+  ];
+  assert.equal(launchGuard("/a:a-one x", packs).action, "launch");
+  assert.equal(launchGuard("/b:b-one x", packs).action, "enable");
+  assert.equal(launchGuard("/b-one", packs).pack.plugin, "b");
+  assert.equal(launchGuard("/c-one", packs).action, "not_installed");
+  assert.equal(launchGuard("/k:k-one", packs).action, "core_off");
+  assert.equal(launchGuard("/wiki-builder", packs).action, "launch");
+  assert.equal(launchGuard("Read this file", packs).action, "launch");
+  assert.equal(launchGuard("/b:b-one", null).action, "launch");
+});
+
+test("recentSkills takes the newest dated skills, newest first", () => {
+  const packs = [
+    { plugin: "a", skills: [{ name: "x", added: "2026-12-01" }, { name: "y" }, { name: "z", added: "2026-12-23" }] },
+    { plugin: "b", skills: [{ name: "w", added: "2026-11-30" }, { name: "v", added: "2026-12-10" }] },
+  ];
+  assert.deepEqual(recentSkills(packs, 3).map((r) => r.skill.name), ["z", "v", "x"]);
+  assert.deepEqual(recentSkills([{ plugin: "a", skills: [{ name: "q" }] }]), []);
+});
+
+test("suggestion prompts", () => {
+  const u = suggestUpdatePrompt("sc-doc-skills", "sc-prd-doc", "Write a PRD");
+  assert.match(u, /^\/second-brain-skills:submit-suggestion skill-feedback for sc-doc-skills:sc-prd-doc/);
+  assert.match(u, /Skill description: "Write a PRD"/);
+  assert.match(suggestNewPrompt("cohort", []), /searched for "cohort" and nothing fit/);
+  assert.match(suggestNewPrompt("prd", [{ name: "sc-prd-doc" }, { name: "write-spec" }]), /saw: sc-prd-doc, write-spec/);
+  assert.doesNotMatch(suggestNewPrompt("  "), /searched for/);
 });

@@ -92,7 +92,7 @@ fn claude_bin_in(home: Option<&Path>) -> PathBuf {
         .find(|p| p.is_file()).unwrap_or_else(|| PathBuf::from("claude"))
 }
 
-fn claude_bin() -> PathBuf { claude_bin_in(home().as_deref()) }
+pub fn claude_bin() -> PathBuf { claude_bin_in(home().as_deref()) }
 
 /// Arguments for `claude mcp add`. The server is named `aiwork` everywhere so Zac's existing entry is never duplicated.
 pub fn add_args(db: &Path, server: &Path) -> Vec<String> {

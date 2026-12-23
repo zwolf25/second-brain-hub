@@ -1,1 +1,1 @@
-Fixes the drop-down arrow, which looked squashed on wide drop-downs in 0.29.2; it is now a clean arrow in light and dark mode.
+The Skills page now groups skills into packs. You can switch a pack on or off, see the newest skills, and suggest a change or a new skill, all from the Hub. Also fixes the drop-down arrow and makes the Pipeline rows reachable by keyboard.

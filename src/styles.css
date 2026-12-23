@@ -1863,3 +1863,46 @@ select,
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23aaa' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   }
 }
+
+/* Skills page: By pack view */
+#skills-mode { margin-top: 0.6em; }
+.pack { margin: 0.7em 0 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); list-style: none; }
+.pack-head { display: flex; align-items: center; gap: 0.8em; padding: 0.7em 0.9em; cursor: pointer; }
+.pack-main { flex: 1; min-width: 0; }
+.pack-title { font-weight: 600; font-size: var(--fs-base); display: flex; gap: 0.5em; align-items: center; flex-wrap: wrap; }
+.pack-sub { font-size: var(--fs-sm); color: var(--muted); margin-top: 0.1em; }
+.pack-count { font-size: var(--fs-sm); color: var(--muted); white-space: nowrap; }
+.pack-pill { font-size: var(--fs-sm); padding: 0.05em 0.55em; border-radius: var(--r-pill); font-weight: 600; }
+.pack-pill.on { background: var(--ok-bg); color: var(--ok-fg); }
+.pack-pill.off { background: var(--fill); color: var(--muted); }
+.pack-pill.lock { background: var(--fill); color: var(--text-soft); }
+.pack-caret { color: var(--muted); width: 1em; text-align: center; flex: none; transition: transform 0.15s; }
+.pack.open .pack-caret { transform: rotate(90deg); }
+.pack-body { display: none; border-top: 1px solid var(--line-soft); padding: 0.3em 0.9em 0.7em 2.6em; }
+.pack.open .pack-body { display: block; }
+.pack-hint { font-size: var(--fs-sm); color: var(--warn-fg); margin: 0.5em 0 0; }
+.pack-body .skill-row:last-child { border-bottom: none; }
+.pack-sw { display: inline-flex; flex: none; cursor: pointer; }
+.pack-sw input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pack-sw i { width: 34px; height: 20px; border-radius: var(--r-pill); background: var(--line-strong); position: relative; transition: background 0.15s; }
+.pack-sw i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--on-accent); transition: transform 0.15s; }
+.pack-sw input:checked + i { background: var(--accent-fill); }
+.pack-sw input:checked + i::after { transform: translateX(14px); }
+.pack-sw input:focus-visible + i { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.pack-sw input:disabled + i { opacity: 0.5; }
+.pack-msg { margin: 0.6em 1em 0; padding: 0.5em 0.8em; border-radius: var(--r-sm); background: var(--ok-bg); color: var(--ok-fg); font-size: var(--fs-sm); }
+.pack-msg.pack-msg-bad { background: var(--warn-bg); color: var(--warn-fg); white-space: pre-wrap; }
+.recent-box { margin: 0.6em 1em 0; padding: 0.4em 0.9em 0.2em; border: 1px solid var(--line-accent); border-radius: var(--r-md); background: var(--surface); }
+.recent-box h3 { margin: 0.2em 0 0; font-size: var(--fs-sm); color: var(--text-soft); text-transform: none; }
+.recent-box .skill-row:last-child { border-bottom: none; }
+.recent-box .skill-row-head .muted { margin-left: auto; font-size: var(--fs-sm); }
+.recent-box .skill-actions { margin-left: 0.6em; }
+
+.skills-search-line { display: flex; gap: 0.6em; align-items: center; }
+.skills-search-line input { flex: 1; width: auto; }
+.suggest-new-btn { height: 30px; padding: 0 0.9em; font-size: var(--fs-sm); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--accent-text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.suggest-new-btn:hover, .suggest-new-btn:focus-visible { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.skill-suggest-btn { height: 26px; padding: 0 0.75em; font: inherit; font-size: var(--fs-sm); font-weight: 600; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-strong); cursor: pointer; flex: none; }
+.skill-suggest-btn:hover, .skill-suggest-btn:focus-visible { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.skill-actions { display: inline-flex; gap: 0.5em; align-items: center; margin-left: auto; }
+.no-results-cta { margin-top: 0.6em; }
