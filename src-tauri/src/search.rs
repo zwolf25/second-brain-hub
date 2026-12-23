@@ -196,7 +196,7 @@ pub fn search(index: &Index, fields: &Fields, query_text: &str, allowed: Option<
     let query = BooleanQuery::new(clauses);
     // Several sections of one file can hit, so over-fetch before collapsing by path.
     let fetch = if allowed.is_some() { 1000 } else { MAX_RESULTS * 5 };
-    let mut top_docs = searcher.search(&query, &TopDocs::with_limit(fetch))?;
+    let mut top_docs = searcher.search(&query, &TopDocs::with_limit(fetch).order_by_score())?;
 
     // Recency nudge: re-rank candidates whose frontmatter `updated` is within RECENT_DAYS.
     let today = (std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) / 86_400) as i64;
@@ -275,7 +275,7 @@ pub fn suggest(index: &Index, fields: &Fields, query_text: &str) -> Result<Optio
     let words = analyze(query_text, false);
     let stems = analyze(query_text, true);
     let mut vocab: HashSet<String> = HashSet::new();
-    for (_s, addr) in searcher.search(&tantivy::query::AllQuery, &TopDocs::with_limit(100_000))? {
+    for (_s, addr) in searcher.search(&tantivy::query::AllQuery, &TopDocs::with_limit(100_000).order_by_score())? {
         let doc: TantivyDocument = searcher.doc(addr)?;
         for f in [fields.title, fields.topic_list] {
             vocab.extend(analyze(doc.get_first(f).and_then(|v| v.as_str()).unwrap_or(""), false));
@@ -315,7 +315,7 @@ pub struct RecentWikis {
 pub fn recent(index: &Index, fields: &Fields, n: usize, since: Option<&str>, allowed: Option<&HashSet<String>>) -> Result<RecentWikis> {
     let searcher = index.reader()?.searcher();
     let mut all = Vec::new();
-    for (_s, addr) in searcher.search(&tantivy::query::AllQuery, &TopDocs::with_limit(100_000))? {
+    for (_s, addr) in searcher.search(&tantivy::query::AllQuery, &TopDocs::with_limit(100_000).order_by_score())? {
         let doc: TantivyDocument = searcher.doc(addr)?;
         let get = |f| doc.get_first(f).and_then(|v| v.as_str()).unwrap_or("").to_string();
         if doc.get_first(fields.sec_no).and_then(|v| v.as_u64()) != Some(0) {

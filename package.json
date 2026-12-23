@@ -1,7 +1,7 @@
 {
   "name": "second-brain-search",
   "private": true,
-  "version": "0.29.0",
+  "version": "0.29.1",
   "type": "module",
   "scripts": {
     "tauri": "tauri",
@@ -11,7 +11,7 @@
     "@tauri-apps/cli": "^2"
   },
   "dependencies": {
-    "@tauri-apps/plugin-dialog": "~2.8.4",
+    "@tauri-apps/plugin-dialog": "~2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1"

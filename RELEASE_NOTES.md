@@ -1,1 +1,1 @@
-Market Intel's PMDs tab now ranks PMDs by how weak their customer proof points are, with customers to interview and the same Claim, Dismiss and Start VoC steps as the deal backlog. Start VoC opens Claude with the PMD proof skill.
+Market Intel's PMDs tab is shorter and simpler: both lists show 5 rows with Show more, one search and one Filter cover both, and the scoring help is one line per score. Also updates libraries behind the app, including the search engine, so the first launch re-indexes your vault.

@@ -115,6 +115,8 @@ pub struct PipelineData {
     pub proof_json: Option<String>,
     /// PMD slug -> claim / requested / declined state from `pmds/_voc/` markers (read live so a Claim shows without waiting for the generator).
     pub proof_marks: std::collections::HashMap<String, ProofMarks>,
+    /// PMD slug -> full module name, read from the `pmds/_index.md` table (Module | Slug | ...), so the PMD list can show "Asset Management" instead of the folder name.
+    pub pmd_names: std::collections::HashMap<String, String>,
 }
 
 #[derive(Serialize, Default, Debug, PartialEq)]
@@ -294,7 +296,18 @@ pub fn load(root: &Path) -> PipelineData {
     }
     let proof_json = std::fs::read_to_string(root.join("pmds").join("_voc").join("proof-candidates.json")).ok();
     let proof_marks = proof_json.as_deref().map(|t| proof_marks(root, t)).unwrap_or_default();
-    PipelineData { status_json, voc, paths, assignments, assignments_as_of, proof_json, proof_marks }
+    let pmd_names = std::fs::read_to_string(root.join("pmds").join("_index.md")).map(|t| pmd_names(&t)).unwrap_or_default();
+    PipelineData { status_json, voc, paths, assignments, assignments_as_of, proof_json, proof_marks, pmd_names }
+}
+
+fn pmd_names(index: &str) -> std::collections::HashMap<String, String> {
+    index
+        .lines()
+        .filter_map(|l| {
+            let c: Vec<&str> = l.trim().trim_matches('|').split('|').map(str::trim).collect();
+            (c.len() >= 2 && !c[1].is_empty() && c[1] != "Slug" && !c[1].starts_with('-')).then(|| (c[1].to_string(), c[0].to_string()))
+        })
+        .collect()
 }
 
 fn proof_marks(root: &Path, json: &str) -> std::collections::HashMap<String, ProofMarks> {
@@ -429,6 +442,9 @@ mod tests {
         assert_eq!(p.assignments["easypay"].pm, ["Lisa Pei"]);
         assert!(p.assignments["easypay"].check);
         assert_eq!(p.assignments_as_of, "2026-11-20");
+        let n = pmd_names("| Module | Slug | Tier |\n|---|---|---|\n| Reporting & Analytics | reporting-analytics | 1 |\n");
+        assert_eq!(n.len(), 1);
+        assert_eq!(n["reporting-analytics"], "Reporting & Analytics");
         assert!(output_file(d.path(), "PMD: ../../etc").is_none());
         w("competitors/a/b/battlecard.md", "x");
         assert!(output_file(d.path(), "Battlecard: a/b").is_none());

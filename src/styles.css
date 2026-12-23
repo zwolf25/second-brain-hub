@@ -1604,6 +1604,14 @@ label.transcripts-toggle {
 .pl-row[data-doc] { cursor: pointer; }
 .pl-pm { font-size: var(--fs-sm); }
 #pl-pmd-q { width: 100%; margin: 0.4em 0; }
+.pl-toolbar { display: flex; gap: 0.5em; align-items: center; margin: 0.6em 0; }
+.pl-toolbar input[type=search] { flex: 1 1 auto; width: 100%; }
+.pl-toolbar .topbar-btn { flex: none; display: inline-flex; align-items: center; gap: 0.35em; }
+.pl-showmore { padding: 0.4em 0 0.2em; font-size: var(--fs-sm); }
+.pl-showmore a { color: var(--accent-text); cursor: pointer; text-decoration: underline; }
+.pl-scale-h { display: flex; gap: 0.8em; align-items: baseline; flex-wrap: wrap; margin-bottom: 0.3em; }
+.pl-sr { display: grid; grid-template-columns: 8.5em minmax(0, 1.6fr) minmax(0, 1fr); gap: 0.8em; align-items: center; padding: 0.25em 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.pl-sr .pl-tag { justify-self: start; white-space: nowrap; }
 
 #map-search { flex: 1; max-width: 360px; margin-left: 0.75em; }
 
