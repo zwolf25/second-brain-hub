@@ -136,7 +136,7 @@ fn sync_tray(app: &AppHandle, on: bool) -> tauri::Result<()> {
     // macOS menu bar: a black "template" icon the system tints for light/dark. Elsewhere the colored app icon.
     #[cfg(target_os = "macos")]
     {
-        b = b.icon(tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png"))?).icon_as_template(true);
+        b = b.icon_templated(tauri::image::Image::from_bytes(include_bytes!("../icons/tray-template.png"))?);
     }
     #[cfg(not(target_os = "macos"))]
     if let Some(i) = app.default_window_icon() {
@@ -161,8 +161,7 @@ fn set_tray_icon(app: &AppHandle, alert: bool) {
     {
         let bytes: &[u8] = if alert { include_bytes!("../icons/tray-template-alert.png") } else { include_bytes!("../icons/tray-template.png") };
         if let Ok(img) = Image::from_bytes(bytes) {
-            let _ = t.set_icon(Some(img));
-            let _ = t.set_icon_as_template(true); // set_icon resets the template flag
+            let _ = t.set_icon_templated(Some(img)); // sets the icon and keeps the macOS template flag
         }
     }
     #[cfg(not(target_os = "macos"))]
