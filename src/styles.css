@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light dark; /* native select popups, date pickers and scrollbars follow the OS theme */
   --bg: #f6f6f6;
   --text: #0f0f0f;
   --surface: #fff;
@@ -1539,7 +1540,7 @@ label.transcripts-toggle {
 .pl-chips { display: flex; gap: 0.5em; flex-wrap: wrap; align-items: center; margin: 0.5em 0; }
 /* Toggle chips (Pipeline filters, Todos presets) share one shape. */
 .pl-chip, .td-chip { border: 1px solid var(--line-strong); border-radius: 12px; background: none; padding: 2px 10px; cursor: pointer; color: var(--text-soft); font: inherit; font-size: var(--fs-sm); }
-.pl-chip.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.pl-chip.on, .td-chip.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .pl-me { margin-left: auto; } .pl-me input { width: 8em; }
 .pl-tag { border-radius: 4px; padding: 0 6px; font-size: var(--fs-sm); background: var(--fill); color: var(--text-soft); }
 .pl-tag.loss { background: var(--red-bg); color: var(--red-fg); } .pl-tag.win { background: var(--ok-bg); color: var(--ok-fg); } .pl-tag.churn { background: var(--warn-bg); color: var(--warn-fg); }
@@ -1706,10 +1707,10 @@ label.transcripts-toggle {
 /* Todos */
 .td-page { max-width: 760px; margin: 0 auto; padding: 16px; }
 .td-head { display: flex; gap: 8px; margin-bottom: 12px; }
-.td-head input { flex: 1; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); }
+.td-head input { flex: 1; }
 .td-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
 .td-tab { background: none; border: 0; padding: 8px 10px; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; }
-.td-tab.on { color: var(--text-strong); border-bottom-color: var(--line-accent); font-weight: 600; }
+.td-tab.on { color: var(--accent-text); border-bottom-color: var(--accent-text); font-weight: 600; }
 .td-n { margin-left: 6px; font-size: var(--fs-sm); color: var(--faint); }
 .td-row { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 6px; border-bottom: 1px solid var(--line-soft); border-radius: 6px; }
 .td-row.sel { background: var(--hover); }
@@ -1738,7 +1739,6 @@ label.transcripts-toggle {
 #todos-view dialog input, #todos-view dialog textarea, #todos-view dialog select { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; }
 .td-lbl { font-size: var(--fs-sm); color: var(--text-soft); margin-top: 8px; }
 .td-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
-.td-chip.on { background: var(--hover); border-color: var(--line-accent); }
 .td-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
 .td-sp { flex: 1; }
 .td-danger { color: var(--red-fg); }
@@ -1748,8 +1748,9 @@ label.transcripts-toggle {
 .td-setupcard li.ok { color: var(--ok-fg); }
 .td-setupcard li.bad { color: var(--red-fg); }
 .td-setupcard code { display: block; margin: 6px 0; padding: 6px 8px; background: var(--inset); border-radius: 6px; word-break: break-all; font-size: var(--fs-sm); }
-.td-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; border: 1px solid var(--alert-line); background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px; font-size: var(--fs-sm); }
-.td-warn { color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--alert-line); border-radius: 6px; padding: 6px 8px; font-size: var(--fs-sm); }
+.td-banner, .td-warn { color: var(--warn-fg); background: var(--warn-bg); border: 1px solid var(--alert-line); border-radius: 8px; font-size: var(--fs-sm); }
+.td-banner { display: flex; align-items: center; gap: 8px; padding: 8px 12px; margin-bottom: 12px; }
+.td-warn { padding: 6px 8px; }
 
 .result-section { font-size: var(--fs-sm); opacity: 0.7; margin: 2px 0; }
 
@@ -1786,7 +1787,7 @@ label.transcripts-toggle {
 #rule-series-q { width: 100%; margin-bottom: 0.4em; }
 .rule-actions { display: grid; gap: 0.45em; }
 .rule-action { display: flex; gap: 0.6em; align-items: flex-start; border: 1px solid var(--line); border-radius: 8px; padding: 0.55em 0.8em; background: var(--panel); cursor: pointer; }
-.rule-action.on { border-color: var(--accent-text); background: var(--hover); }
+.rule-action.on { border-color: var(--accent-text); background: var(--hover); box-shadow: 0 0 0 1px var(--accent-text); }
 .rule-action b { display: inline-block; margin-right: 0.4em; }
 .rule-sub { display: block; font-size: var(--fs-sm); margin-top: 0.15em; }
 .rule-chip { display: inline-block; font-size: var(--fs-sm); padding: 1px 8px; border-radius: 999px; background: var(--fill); border: 1px solid var(--line); }
