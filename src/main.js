@@ -2,7 +2,7 @@ import { initDoctor, showDoctorView, doctorWorst, refreshDoctor } from "./doctor
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
 import { initTodos, showTodosView, refreshTodos } from "./todos.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
-import { STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName, proofBuild, proofGapLine, proofTag, PROOF_LABELS, PROOF_TIERS } from "./lib.js";
+import { plainHeading, STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName, proofBuild, proofGapLine, proofTag, PROOF_LABELS, PROOF_TIERS } from "./lib.js";
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -1014,6 +1014,15 @@ async function openInViewer(path, returnTo = "search", opts = {}) {
   await renderBacklinks(doc.source_path);
   showViewer();
   viewerContentEl.scrollTop = 0;
+  if (opts.section) scrollToSection(opts.section);
+}
+
+// The index stores a section's heading as raw markdown; match it to the rendered heading by plain text (`plainHeading`).
+// shortcut: the first heading with that text wins when a file repeats one, upgrade if that bites.
+function scrollToSection(name) {
+  const want = plainHeading(name);
+  const h = [...viewerContentEl.querySelectorAll("h1,h2,h3,h4,h5,h6")].find((x) => plainHeading(x.textContent) === want);
+  h?.scrollIntoView({ block: "start" });
 }
 
 async function renderBacklinks(path) {
@@ -1062,6 +1071,7 @@ function showViewer() {
 // Explicit Save only (button or Cmd/Ctrl+S) — no autosave/undo, per v0.3.0. ---
 
 const viewerEditBtn = document.querySelector("#viewer-edit-btn");
+const viewerCopyBtn = document.querySelector("#viewer-copy-btn");
 const viewerSaveBtn = document.querySelector("#viewer-save-btn");
 const viewerAskBtn = document.querySelector("#viewer-ask-claude-btn");
 const viewerCancelBtn = document.querySelector("#viewer-cancel-btn");
@@ -1079,6 +1089,7 @@ function exitEdit() {
   viewerCancelBtn.classList.add("hidden");
   viewerEditBtn.classList.remove("hidden");
   viewerAskBtn.classList.remove("hidden");
+  viewerCopyBtn.classList.remove("hidden");
 }
 
 async function startEdit() {
@@ -1096,9 +1107,28 @@ async function startEdit() {
   viewerEditor.classList.remove("hidden");
   viewerEditBtn.classList.add("hidden");
   viewerAskBtn.classList.add("hidden");
+  viewerCopyBtn.classList.add("hidden");
   viewerSaveBtn.classList.remove("hidden");
   viewerCancelBtn.classList.remove("hidden");
   viewerEditor.focus();
+}
+
+// Copy the page as plain markdown text (frontmatter left out) for Teams, Slack and the like.
+// Subscriber records are read from the rendered page instead: the raw file holds data the viewer strips on purpose.
+async function copyMarkdown() {
+  let text;
+  try {
+    text = viewerReturnTo === "subscribers" ? viewerContentEl.innerText : (await invoke("read_for_edit", { path: currentViewerPath })).body.trim();
+  } catch (e) {
+    return toast(`Couldn't copy: ${e}`, { error: true });
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const t = document.createElement("textarea"); // fallback when the webview refuses the clipboard API
+    t.value = text; document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+  }
+  toast(`Copied ${text.split("\n").length} lines as plain text`);
 }
 
 async function saveEdit() {
@@ -1928,13 +1958,16 @@ async function runSearch() {
     li.className = "result";
     const isNew = !query && sinceSeen && r.updated && r.updated > sinceSeen;
     li.innerHTML = `
+      <button class="result-open" type="button" title="Open this page${r.section ? " at this section" : ""}">Open</button>
       <div class="result-title">${escapeHtml(r.title)}${isNew ? '<span class="badge-new">New</span>' : ""}${isStale(r.updated) ? '<span class="badge-stale">Stale</span>' : ""}</div>
       ${r.section ? `<div class="result-section">› ${escapeHtml(r.section)}${r.also_in?.length ? ` · also in ${r.also_in.map(escapeHtml).join(", ")}` : ""}</div>` : ""}
       <div class="result-snippet">${r.snippet || ""}</div>
       <div class="result-meta">${escapeHtml(formatUpdated(r.updated))}</div>
     `;
     li.dataset.path = r.path;
-    li.addEventListener("dblclick", () => openInViewer(r.path));
+    li.dataset.section = r.section || "";
+    li.addEventListener("dblclick", () => openInViewer(r.path, "search", { section: r.section }));
+    li.querySelector(".result-open").addEventListener("click", (e) => { e.stopPropagation(); openInViewer(r.path, "search", { section: r.section }); });
     resultsEl.appendChild(li);
   }
   if (!query && !narrowing && (showAllRecent || newCount > results.length)) {
@@ -2261,7 +2294,7 @@ window.addEventListener("DOMContentLoaded", async () => {
       rows[next].classList.add("selected");
       rows[next].scrollIntoView({ block: "nearest" });
     } else if (e.key === "Enter" && cur >= 0) {
-      openInViewer(rows[cur].dataset.path);
+      openInViewer(rows[cur].dataset.path, "search", { section: rows[cur].dataset.section });
     } else if (e.key === "Escape" && searchInput.value) {
       searchInput.value = "";
       runSearch();
@@ -2273,8 +2306,17 @@ window.addEventListener("DOMContentLoaded", async () => {
   });
 
   viewerEditBtn.addEventListener("click", startEdit);
+  viewerCopyBtn.addEventListener("click", copyMarkdown);
   viewerSaveBtn.addEventListener("click", saveEdit);
   viewerCancelBtn.addEventListener("click", async () => (await confirmLeaveEdit()) && exitEdit());
+  // Cmd/Ctrl+C in the viewer with nothing selected copies the whole page; with a selection it copies that as usual.
+  document.addEventListener("keydown", (e) => {
+    if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "c") return;
+    if (document.querySelector("#viewer-view").classList.contains("hidden") || isEditing() || window.getSelection().toString()) return;
+    if (e.target.matches?.("input, textarea")) return;
+    e.preventDefault();
+    copyMarkdown();
+  });
   document.addEventListener("keydown", (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && isEditing()) {
       e.preventDefault();

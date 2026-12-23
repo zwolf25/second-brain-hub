@@ -523,3 +523,6 @@ export function todoPrompt(t, connected) {
 export function todoUndoPatch(before) {
   return { status: before.status, ...(before.remind_at ? { remind_at: before.remind_at, remind_msg: before.remind_msg ?? "" } : {}) };
 }
+
+/** Heading text with markdown marks removed, for matching an indexed section name to a rendered heading. */
+export const plainHeading = (s) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`\[\]]/g, "").replace(/\s+/g, " ").trim().toLowerCase();

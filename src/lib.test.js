@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts } from "./lib.js";
+import { plainHeading, todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -457,4 +457,10 @@ test("proofGapLine names the worst gaps and counts the rest; proofTag reuses Win
   assert.equal(proofGapLine(c), "Missing: A; B +1 more · 1 other gap");
   assert.equal(proofGapLine({ worst: 3, gaps: [{ points: 3 }] }), "Thin: No active customer story for the module");
   assert.deepEqual([5, 4, 3, 2, 1].map(proofTag), ["loss", "loss", "churn", "", ""]);
+});
+
+test("plainHeading: raw markdown heading and rendered text compare equal", () => {
+  assert.equal(plainHeading("Add-on **bundles**"), plainHeading("Add-on bundles"));
+  assert.equal(plainHeading("See [pricing](pricing.md)  rules"), "see pricing rules");
+  assert.equal(plainHeading("`code_name` _x_"), plainHeading("code_name x")); // underscores go from both sides
 });
