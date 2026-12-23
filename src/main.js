@@ -775,10 +775,26 @@ async function openRuleModal(index, presetAction) {
   syncRuleForm();
   syncMode();
   updateRuleSummaries();
+  ruleOpener = document.activeElement;
   ruleModal.classList.remove("hidden");
+  rf.q("input, select, button")?.focus();
   refreshRulePreview();
 }
-const closeRuleModal = () => ruleModal.classList.add("hidden");
+let ruleOpener = null;
+const closeRuleModal = () => {
+  if (ruleModal.classList.contains("hidden")) return;
+  ruleModal.classList.add("hidden");
+  ruleOpener?.focus?.();
+};
+// Tab stays inside the open rule modal.
+ruleModal.addEventListener("keydown", (e) => {
+  if (e.key !== "Tab") return;
+  const f = [...ruleModal.querySelectorAll("button, input, select, textarea, a[href]")].filter((x) => !x.disabled && x.offsetParent);
+  if (!f.length) return;
+  const first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 document.querySelector("#add-rule-btn").addEventListener("click", () => openRuleModal(-1));
 document.querySelector("#rule-cancel").addEventListener("click", closeRuleModal);
 ruleModal.addEventListener("click", (e) => e.target === ruleModal && closeRuleModal());
@@ -1536,7 +1552,7 @@ async function renderLinkHealth() {
     mapHealthEl.appendChild(d);
   };
   section(`Broken links · ${h.broken.reduce((n, b) => n + b.targets.length, 0)} on ${h.broken.length} page(s)`);
-  if (!h.broken.length) mapHealthEl.insertAdjacentHTML("beforeend", '<p class="muted" style="padding:0 1.2em">None found.</p>');
+  if (!h.broken.length) mapHealthEl.insertAdjacentHTML("beforeend", '<p class="muted empty-note">None found.</p>');
   const writableOf = async (path) => invoke("can_edit_markdown", { path });
   for (const b of h.broken) {
     const writable = await writableOf(b.path);
@@ -1555,7 +1571,7 @@ async function renderLinkHealth() {
     );
   }
   section(`Orphans · ${h.orphans.length} page(s) with no inbound links`);
-  if (!h.orphans.length) mapHealthEl.insertAdjacentHTML("beforeend", '<p class="muted" style="padding:0 1.2em">None found.</p>');
+  if (!h.orphans.length) mapHealthEl.insertAdjacentHTML("beforeend", '<p class="muted empty-note">None found.</p>');
   for (const o of h.orphans) {
     const writable = await writableOf(o.path);
     mapHealthEl.appendChild(
@@ -1958,7 +1974,7 @@ async function runSearch() {
     li.className = "result";
     const isNew = !query && sinceSeen && r.updated && r.updated > sinceSeen;
     li.innerHTML = `
-      <button class="topbar-btn result-open" type="button" title="Open this page${r.section ? " at this section" : ""}">Open</button>
+      <button class="topbar-btn result-open" type="button" title="Open this page${r.section ? " at this section" : ""}" aria-label="Open ${escapeHtml(r.title)}">Open</button>
       <div class="result-title">${escapeHtml(r.title)}${isNew ? '<span class="badge-new">New</span>' : ""}${isStale(r.updated) ? '<span class="badge-stale">Stale</span>' : ""}</div>
       ${r.section ? `<div class="result-section">› ${escapeHtml(r.section)}${r.also_in?.length ? ` · also in ${r.also_in.map(escapeHtml).join(", ")}` : ""}</div>` : ""}
       <div class="result-snippet">${r.snippet || ""}</div>
@@ -2451,7 +2467,7 @@ function compHtml(comp, status, q = "") {
   const mp = s.map.filter((x) => ok(compName(x.o.name))), pr = s.primary.filter((x) => ok(x.profile.name)),
     ot = s.other.filter((x) => ok(x.added ? x.added.name : compName(x.o.name))), wa = s.watching.filter((w) => ok(w.name));
   const parts = [];
-  mp.forEach((x, i) => parts.push((i ? "" : sec("Landscape map", "")) + `<div class="pl-map"><div style="flex:1"><b>${x.o.name.includes("(EMEA)") ? "EMEA landscape map" : "Competitive landscape map"}</b> <span class="pl-dot ${x.o.stale ? "stale" : "fresh"}"></span><span class="muted">${x.o.stale ? "stale" : "current"}</span><div class="muted">${records(x.o)}</div></div><div class="pl-acts">${open(x.o)}${update(x.o)}</div></div>`));
+  mp.forEach((x, i) => parts.push((i ? "" : sec("Landscape map", "")) + `<div class="pl-map"><div class="grow"><b>${x.o.name.includes("(EMEA)") ? "EMEA landscape map" : "Competitive landscape map"}</b> <span class="pl-dot ${x.o.stale ? "stale" : "fresh"}"></span><span class="muted">${x.o.stale ? "stale" : "current"}</span><div class="muted">${records(x.o)}</div></div><div class="pl-acts">${open(x.o)}${update(x.o)}</div></div>`));
   if (pr.length) parts.push(sec("Primary competitors", pr.length) + `<div class="pl-primary">${pr.map(card).join("")}</div>`);
   if (ot.length) parts.push(sec("Other competitors", ot.length) + ot.map(other).join(""));
   if (wa.length) parts.push(sec("Watching, not yet tracked", wa.length) + wa.slice(0, 3).map(watch).join("") + (wa.length > 3 ? `<details class="pl-more"><summary class="muted">Show all ${wa.length - 3} more</summary>${wa.slice(3).map(watch).join("")}</details>` : ""));

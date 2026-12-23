@@ -101,7 +101,7 @@ function render() {
               : t.status === "done" ? "" : '<button type="button" class="td-icon" data-act="bell" title="Remind me" aria-label="Remind me">🔔+</button>'}
       <button type="button" class="topbar-btn" data-act="next">${next[0]}</button>
       <button type="button" class="td-icon" data-act="edit" title="Edit" aria-label="Edit">✎</button>${menu}</div>`;
-  }).join("") + (pages > 1 ? `<div class="td-pager"><button type="button" class="topbar-btn" data-pg="-1">‹</button> ${page + 1} / ${pages} <button type="button" class="topbar-btn" data-pg="1">›</button></div>` : "");
+  }).join("") + (pages > 1 ? `<div class="td-pager"><button type="button" class="topbar-btn" data-pg="-1" aria-label="Previous page">‹</button> ${page + 1} / ${pages} <button type="button" class="topbar-btn" data-pg="1" aria-label="Next page">›</button></div>` : "");
 }
 
 async function patch(t, p, text, withUndo = true) {

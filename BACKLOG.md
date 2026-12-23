@@ -57,6 +57,7 @@ Other Dependabot PRs: #11 and #13 passed CI. #10 (`walkdir`) passed Windows; its
 ## Done
 | ID | Item | Release |
 |----|------|---------|
+| UI audit 2026-12-23 | Second static audit, 10 items: disabled style, focus ring on two lists, 28px icon buttons, reduced motion, radius tokens, no inline styles in `main.js`, aria-labels (Open, pager), chip radius, Auto rules modal focus trap. Left: moving the rules modal to `<dialog>` (needs a click-through), `:focus-visible` check on every custom control (needs a render). Static only (SMOKE-CHECKLIST 57). | 0.29.2 |
 | TD-36, TD-38 | Inputs and selected/warning looks: `color-scheme: light dark`, one current-tab look, one selected-chip look, one outlined selected card, one Todos warning box, `.td-head input` override removed. Left: row-highlight and small-pill variants (different on purpose), `:focus-visible` ring on custom controls (needs a render). Static only (SMOKE-CHECKLIST 56). | 0.29.2 |
 | TD-37 | Buttons and chips made consistent: one filled primary, one accent-outline pair, one menu-item style, one toggle-chip shape; `Save rule` fixed. Left on purpose: bare `button` base reset, status pills. Static only (SMOKE-CHECKLIST 55). | 0.29.2 |
 | F-30 | Open a result at its section (frontend only: `plainHeading` match plus `scrollIntoView`), plus an Open button on each result and a viewer Copy button with ⌘C (plain markdown, no frontmatter). Real-app checks open (SMOKE-CHECKLIST 54). | 0.29.2 |
