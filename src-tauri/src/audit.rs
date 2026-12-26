@@ -99,6 +99,19 @@ pub fn set_doctor_share(on: bool) -> Result<()> {
     Ok(())
 }
 
+/// Tells the Claude Code usage hook (`sb-usage-log.js`) which Hub version and OS this machine runs, so its
+/// `usage-tracking/` heartbeat can carry them (F-24). Local file, rewritten only when the content changes.
+pub fn write_hub_info(home: &Path, version: &str) -> Result<()> {
+    let p = home.join(".claude/second-brain-hub.json");
+    let body = serde_json::json!({ "hub_version": version, "os": std::env::consts::OS }).to_string();
+    if std::fs::read_to_string(&p).is_ok_and(|old| old == body) {
+        return Ok(());
+    }
+    std::fs::create_dir_all(p.parent().context("no parent")?)?;
+    std::fs::write(&p, body)?;
+    Ok(())
+}
+
 /// An idle heartbeat is rewritten only this often. Must stay under the dashboard's 48 h stale-scan limit.
 const HEARTBEAT_REFRESH_SECS: u64 = 24 * 3600;
 
@@ -299,6 +312,22 @@ pub(crate) fn days_since_epoch(date: &str) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hub_info_is_written_once_per_change() {
+        let home = tempfile::tempdir().unwrap();
+        write_hub_info(home.path(), "1.2.3").unwrap();
+        let p = home.path().join(".claude/second-brain-hub.json");
+        let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        assert_eq!(v["hub_version"], "1.2.3");
+        assert_eq!(v["os"], std::env::consts::OS);
+        let first = std::fs::metadata(&p).unwrap().modified().unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        write_hub_info(home.path(), "1.2.3").unwrap(); // same content: no rewrite
+        assert_eq!(std::fs::metadata(&p).unwrap().modified().unwrap(), first);
+        write_hub_info(home.path(), "1.2.4").unwrap();
+        assert!(std::fs::read_to_string(&p).unwrap().contains("1.2.4"));
+    }
 
     fn entry() -> Entry {
         Entry {

@@ -993,7 +993,7 @@ let viewerHistory = [];
 
 // opts.keepHistory: re-render or step within the same reading session (link click, Back, Save).
 async function openInViewer(path, returnTo = "search", opts = {}) {
-  if (!opts.keepHistory && /[\\/]wikis[\\/]/.test(path)) invoke("audit_count", { field: "hub_wikis_opened" }).catch(() => {});
+  if (!opts.keepHistory && /[\\/]wikis[\\/]/.test(path)) invoke("audit_count", { field: "hub_wikis_opened" }).catch(() => {}); // quiet: usage counter, a failed count changes nothing for the user
   viewerReturnTo = returnTo;
   if (!opts.keepHistory) viewerHistory = [];
   // A record opened from Subscribers renders through subscriber_record (strips raw data) and is read-only:
@@ -1007,7 +1007,7 @@ async function openInViewer(path, returnTo = "search", opts = {}) {
     return;
   }
   // Count only: no id or name. Back and re-renders (keepHistory) are not new opens.
-  if (subId && !opts.keepHistory) invoke("audit_count", { field: "hub_subscribers_opened" }).catch(() => {});
+  if (subId && !opts.keepHistory) invoke("audit_count", { field: "hub_subscribers_opened" }).catch(() => {}); // quiet: usage counter, a failed count changes nothing for the user
   currentViewerPath = doc.source_path;
   viewerTitleEl.textContent = doc.title;
   viewerContentEl.innerHTML = doc.html;
@@ -1057,7 +1057,7 @@ async function renderBacklinks(path) {
 }
 
 function followLink(path) {
-  if (/[\\/]wikis[\\/]/.test(path)) invoke("audit_count", { field: "hub_wikis_opened" }).catch(() => {});
+  if (/[\\/]wikis[\\/]/.test(path)) invoke("audit_count", { field: "hub_wikis_opened" }).catch(() => {}); // quiet: usage counter, a failed count changes nothing for the user
   if (currentViewerPath) viewerHistory.push(currentViewerPath);
   openInViewer(path, viewerReturnTo, { keepHistory: true });
 }
@@ -1747,7 +1747,7 @@ function renderSkillsDefault() {
 }
 
 let synonymGroups = [];
-invoke("get_synonyms").then((g) => (synonymGroups = g)).catch(() => {});
+invoke("get_synonyms").then((g) => (synonymGroups = g)).catch(() => {}); // quiet: search works without synonyms
 
 function packRows(rows, q) {
   skillsList.innerHTML = "";
@@ -2078,7 +2078,7 @@ let lastCountedSearch = 0;
 function countSearch(query) {
   if (query.length < 2 || Date.now() - lastCountedSearch < 30000) return;
   lastCountedSearch = Date.now();
-  invoke("audit_count", { field: "hub_searches" }).catch(() => {});
+  invoke("audit_count", { field: "hub_searches" }).catch(() => {}); // quiet: usage counter, a failed count changes nothing for the user
 }
 
 async function runSearch() {
@@ -2097,7 +2097,7 @@ async function runSearch() {
       li.innerHTML = `Did you mean <a href="#">${escapeHtml(s)}</a>?`;
       li.querySelector("a").addEventListener("click", (e) => { e.preventDefault(); searchInput.value = s; runSearch(); });
       resultsEl.prepend(li);
-    }).catch(() => {});
+    }).catch(() => {}); // quiet: the did-you-mean hint is optional
   }
   if (!query && results.length) {
     const h = document.createElement("li");
@@ -2391,7 +2391,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   document.querySelector("#subscribers-btn").addEventListener("click", showSubscribersView);
   initTodos({ invoke, showView, toggleMenu, toast, notifyError, confirm: confirmDialog, openClaude: launchClaudeCommand });
   document.querySelector("#todos-btn").addEventListener("click", showTodosView);
-  const preloadPipeline = () => invoke("get_pipeline").then((d) => { plData = d; renderPipelineBadge(); }).catch(() => {});
+  const preloadPipeline = () => invoke("get_pipeline").then((d) => { plData = d; renderPipelineBadge(); }).catch(() => {}); // quiet: badge preload; the Market Intel page shows the error when opened
   preloadPipeline();
   setInterval(preloadPipeline, 60 * 60 * 1000);
   setInterval(refreshDoctor, 60 * 60 * 1000); // keeps the menu dot current in a long-running Hub; no-op while a check is running
@@ -2731,16 +2731,16 @@ function renderVoc() {
   box.querySelector("#voc-sub").textContent = `${groups.length} accounts · ordered by type, deal size and time left · auto-declined: Prospect Went Dark, Timing · rows for current customers need the active-customer gate before outreach`;
   renderVocChips();
   const top = groups.find((g) => !g.best.claimed_by && !g.best.requested_by);
-  box.querySelector("#voc-next").innerHTML = top && !plVocQuery ? `<div class="pl-next" tabindex="0" role="button" data-open="${top.best.key}"><b>Next up:</b> ${escapeHtml(top.best.account)} · ${escapeHtml(VOC_TYPES[vocType(top.best)])} · ${vocShown(top.best)} · ${vocDaysLeft(top.best)} days left in the window</div>` : "";
+  box.querySelector("#voc-next").innerHTML = top && !plVocQuery ? `<div class="pl-next" tabindex="0" role="button" data-open="${escapeHtml(top.best.key)}"><b>Next up:</b> ${escapeHtml(top.best.account)} · ${escapeHtml(VOC_TYPES[vocType(top.best)])} · ${vocShown(top.best)} · ${vocDaysLeft(top.best)} days left in the window</div>` : "";
   const canClaim = !!plClaimName;
   box.querySelector("#voc-list").innerHTML = groups.slice(0, 60).map((g) => {
     const r = g.best, t = vocType(r), open = plOpen.has(r.key);
-    const own = r.declined ? `<span class="muted">Declined: ${escapeHtml(r.declined)}</span> ${r.declined.startsWith("Auto:") ? "" : `<button type="button" class="linklike" data-undo="${r.key}">Undo</button>`}`
-      : r.claimed_by ? `<span>${escapeHtml(r.claimed_by)}</span> <button type="button" class="linklike" data-release="${r.key}">Release</button>`
-      : canClaim ? `<button class="topbar-btn" data-claim="${r.key}">Claim</button>` : `<button class="topbar-btn" disabled title="No Second Brain inbox found for you, so Claim is off. Run onboarding to get one.">Claim</button>`;
-    const act = r.declined ? "" : r.requested_by || /requested|scheduled|done/i.test(r.status) ? `<span class="muted">Requested${r.requested_by ? ` by ${escapeHtml(r.requested_by)}` : ""}</span> ${r.requested_by ? `<button type="button" class="linklike" data-unreq="${r.key}">Clear</button>` : ""}` : `<button class="topbar-btn" data-req="${r.key}">Request VoC</button> <button type="button" class="linklike" data-dismiss="${r.key}">Dismiss</button>`;
+    const own = r.declined ? `<span class="muted">Declined: ${escapeHtml(r.declined)}</span> ${r.declined.startsWith("Auto:") ? "" : `<button type="button" class="linklike" data-undo="${escapeHtml(r.key)}">Undo</button>`}`
+      : r.claimed_by ? `<span>${escapeHtml(r.claimed_by)}</span> <button type="button" class="linklike" data-release="${escapeHtml(r.key)}">Release</button>`
+      : canClaim ? `<button class="topbar-btn" data-claim="${escapeHtml(r.key)}">Claim</button>` : `<button class="topbar-btn" disabled title="No Second Brain inbox found for you, so Claim is off. Run onboarding to get one.">Claim</button>`;
+    const act = r.declined ? "" : r.requested_by || /requested|scheduled|done/i.test(r.status) ? `<span class="muted">Requested${r.requested_by ? ` by ${escapeHtml(r.requested_by)}` : ""}</span> ${r.requested_by ? `<button type="button" class="linklike" data-unreq="${escapeHtml(r.key)}">Clear</button>` : ""}` : `<button class="topbar-btn" data-req="${escapeHtml(r.key)}">Request VoC</button> <button type="button" class="linklike" data-dismiss="${escapeHtml(r.key)}">Dismiss</button>`;
     const badges = `${g.others.length ? `<span class="muted">+${g.others.length} more deal${g.others.length > 1 ? "s" : ""}</span>` : ""}`;
-    return `<div class="pl-vrow"><div class="pl-vr"><span class="pl-tag ${t}">${escapeHtml(VOC_TYPES[t])}</span><div tabindex="0" role="button" data-open="${r.key}" class="pl-vmain"><b>${open ? "▾" : "▸"} ${escapeHtml(r.account)}</b> ${badges}<div class="muted">${vocShown(r)} · ${escapeHtml(r.date)} · ${escapeHtml((r.why || r.reason_text || "no reason recorded").slice(0, 110))}</div></div><div>${own}</div><div>${act}</div></div>${open ? vocDetail(g) : ""}</div>`;
+    return `<div class="pl-vrow"><div class="pl-vr"><span class="pl-tag ${t}">${escapeHtml(VOC_TYPES[t])}</span><div tabindex="0" role="button" data-open="${escapeHtml(r.key)}" class="pl-vmain"><b>${open ? "▾" : "▸"} ${escapeHtml(r.account)}</b> ${badges}<div class="muted">${vocShown(r)} · ${escapeHtml(r.date)} · ${escapeHtml((r.why || r.reason_text || "no reason recorded").slice(0, 110))}</div></div><div>${own}</div><div>${act}</div></div>${open ? vocDetail(g) : ""}</div>`;
   }).join("") + (groups.length > 60 ? `<div class="muted">Showing the top 60 of ${groups.length}. Search to narrow.</div>` : "") || `<div class="muted">No candidates match.</div>`;
 }
 
@@ -2849,7 +2849,7 @@ async function setProofMarker(key, kind, value) {
   await invoke("set_voc_marker", { key, kind, value, source: "proof" }).catch((e) => notifyError(`Couldn't save: ${e}`));
   await loadPipeline();
 }
-const proofCount = (field) => invoke("audit_count", { field }).catch(() => {});
+const proofCount = (field) => invoke("audit_count", { field }).catch(() => {}); // quiet: usage counter, a failed count changes nothing for the user
 function proofClick(t, d) {
   if (d("pscale")) { plScale = !plScale; return renderPipeline(), true; }
   if (d("pmore")) { const k = d("pmore"); plMore[k] = !plMore[k]; return renderPipeline(), true; }
@@ -2865,7 +2865,7 @@ function proofClick(t, d) {
   if (d("pstart")) {
     const k = d("pstart");
     proofCount("hub_proofvoc_started");
-    if (plClaimName) invoke("set_voc_marker", { key: k, kind: "requested", value: plClaimName, source: "proof" }).then(loadPipeline).catch(() => {});
+    if (plClaimName) invoke("set_voc_marker", { key: k, kind: "requested", value: plClaimName, source: "proof" }).then(loadPipeline).catch((e) => notifyError(`Couldn't send the VoC request:\n${e}`));
     return launchClaudeCommand(`/sc-doc-skills:sc-pmd-proof-voc start ${k}`), true;
   }
   if (d("pdismiss")) {
@@ -2883,7 +2883,7 @@ async function setVocMarker(key, kind, value) {
 
 // Opening a report, PMD or battlecard from Market Intel counts for the time-savings dashboard (weekly total only, no names).
 function openIntel(path) {
-  invoke("audit_count", { field: "hub_intel_opened" }).catch(() => {});
+  invoke("audit_count", { field: "hub_intel_opened" }).catch(() => {}); // quiet: usage counter, a failed count changes nothing for the user
   return openInViewer(path, "pipeline");
 }
 pipelineView.addEventListener("keydown", (e) => {
@@ -2910,7 +2910,7 @@ pipelineView.addEventListener("click", (e) => {
   if (d("req")) {
     const r = row(d("req"));
     const gate = r.current_customer ? "This is a current customer: run the active-customer gate (churn/shared/active-customer-gate.md) first and stop if it blocks. " : "";
-    if (plClaimName) invoke("set_voc_marker", { key: r.key, kind: "requested", value: plClaimName }).then(loadPipeline).catch(() => {});
+    if (plClaimName) invoke("set_voc_marker", { key: r.key, kind: "requested", value: plClaimName }).then(loadPipeline).catch((e) => notifyError(`Couldn't send the VoC request:\n${e}`));
     return launchClaudeCommand(`/voc-skills:voc-recruit ${r.account} (closed ${r.date}, ${vocType(r)}, ${vocShown(r)}). ${gate}Sales rep: ${r.sales_rep || "unknown"}. CSM: ${r.csm || "unknown"}. Contact: ${r.contact?.name || "none on file"}.`);
   }
   if (d("dismiss")) {

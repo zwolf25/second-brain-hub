@@ -1,7 +1,7 @@
 // Guards for conventions that are easy to break silently.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
 
@@ -23,4 +23,70 @@ test("build.yml turns off tauri-action's own latest.json with the v1 input name"
   assert.match(yml, /tauri-apps\/tauri-action@v1\b/);
   assert.match(yml, /^\s+uploadUpdaterJson: false$/m);
   assert.doesNotMatch(yml, /includeUpdaterJson/);
+});
+
+// BACKLOG TD-49: a bare `${name}` inside an HTML template is the way an unescaped string reaches innerHTML.
+// Every one in src/ was reviewed 2026-12-26 (numbers, constants, class names, or fragments already built with escapeHtml);
+// this list pins them. A new bare interpolation fails here: wrap it in escapeHtml(), or review it and add it below.
+// shortcut: reviewed per file and name, not per call site, and only bare names and member paths (a ternary or call is
+// not checked); upgrade to a real parser if a bug slips past it.
+const REVIEWED_BARE = new Set([
+  "doctor.js::cls", "doctor.js::sum.count", "doctor.js::sum.worst",
+  "main.js::PROOF_LABELS[g.points]", "main.js::PROOF_LABELS[top.worst]", "main.js::act", "main.js::badges", "main.js::bodyHtml",
+  "main.js::c.total", "main.js::c.validate.length", "main.js::chips", "main.js::cs.length", "main.js::dead", "main.js::flag",
+  "main.js::g.points", "main.js::groups.length", "main.js::hit.degree", "main.js::k", "main.js::l", "main.js::label",
+  "main.js::labels[k]", "main.js::links.length", "main.js::list.length", "main.js::n", "main.js::own", "main.js::p",
+  "main.js::pill.cls", "main.js::pill.text", "main.js::q.pending", "main.js::scale", "main.js::shown.length",
+  "main.js::skills.length", "main.js::t", "main.js::tag", "main.js::title", "main.js::top.total", "main.js::v", "main.js::waiting",
+  "onedrive.js::c.state", "onedrive.js::cls",
+  "subscribers.js::TAGS[t][0]", "subscribers.js::TAGS[t][1]", "subscribers.js::cls", "subscribers.js::g.demo.length",
+  "subscribers.js::g.internal.length", "subscribers.js::head", "subscribers.js::k", "subscribers.js::key", "subscribers.js::kind",
+  "subscribers.js::l", "subscribers.js::label", "subscribers.js::members.length", "subscribers.js::title",
+  "todos.js::menu", "todos.js::next[0]", "todos.js::p.iso", "todos.js::p.label", "todos.js::pages", "todos.js::rem", "todos.js::t",
+  "todos.js::t.count", "todos.js::t.key", "todos.js::t.label",
+]);
+
+function htmlTemplateExprs(src) {
+  const out = [];
+  let i = 0;
+  while (i < src.length) {
+    if (src[i] !== "`") { i++; continue; }
+    let j = i + 1, depth = 0;
+    while (j < src.length) {
+      const c = src[j];
+      if (c === "\\") { j += 2; continue; }
+      if (depth === 0 && c === "`") break;
+      if (c === "$" && src[j + 1] === "{") { depth++; j += 2; continue; }
+      if (depth > 0 && c === "{") depth++;
+      else if (depth > 0 && c === "}") depth--;
+      else if (depth > 0 && c === "`") { // a template nested inside an expression: skip it whole
+        let k = j + 1;
+        while (k < src.length && src[k] !== "`") k += src[k] === "\\" ? 2 : 1;
+        j = k;
+      }
+      j++;
+    }
+    const body = src.slice(i + 1, j);
+    if (/<[a-zA-Z/]/.test(body)) {
+      for (let p = body.indexOf("${"); p >= 0; p = body.indexOf("${", p)) {
+        let d = 1, q = p + 2;
+        while (q < body.length && d) { if (body[q] === "{") d++; else if (body[q] === "}") d--; q++; }
+        out.push(body.slice(p + 2, q - 1).trim());
+        p = q;
+      }
+    }
+    i = j + 1;
+  }
+  return out;
+}
+
+test("HTML templates interpolate only escaped or reviewed bare values", () => {
+  const bare = /^[A-Za-z_][\w.]*(\[[^\]]+\])*(\[[^\]]+\])*$/;
+  const offenders = [];
+  for (const f of readdirSync(join(root, "src")).filter((n) => n.endsWith(".js") && !n.endsWith(".test.js"))) {
+    for (const e of htmlTemplateExprs(readFileSync(join(root, "src", f), "utf8"))) {
+      if (bare.test(e) && !REVIEWED_BARE.has(`${f}::${e}`)) offenders.push(`${f}: \${${e}}`);
+    }
+  }
+  assert.deepEqual([...new Set(offenders)], [], "wrap in escapeHtml(), or review the value and add it to REVIEWED_BARE");
 });

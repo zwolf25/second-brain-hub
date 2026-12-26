@@ -1,1 +1,1 @@
-Fixes the Skills page, which would not open in 0.30.2 and 0.30.3. Search boxes and the Filter button beside them now match in text size and style.
+The Hub now shares its version and operating system with the Claude Code usage hook, so the team can see who is behind on updates. Failed Request VoC clicks and failed clipboard copies now say so instead of failing silently, and a few internal values are escaped more carefully.

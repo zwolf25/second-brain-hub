@@ -150,7 +150,7 @@ async function restartOneDrive() {
 export function initOneDrive(deps) {
   ({ invoke, listen, toast, showView, syncMenuDot, getVersion } = deps);
   listen("onedrive-status", (event) => renderOneDrive(event.payload));
-  invoke("refresh_onedrive_status").then(renderOneDrive).catch(() => {});
+  invoke("refresh_onedrive_status").then(renderOneDrive).catch(() => {}); // quiet: the page keeps its last state and the next onedrive-status event redraws it
   document.querySelector("#onedrive-back").addEventListener("click", () => document.querySelector("#doctor-badge").click());
   onedrivePill.addEventListener("click", showOneDriveView);
   document.querySelector("#onedrive-banner-btn").addEventListener("click", showOneDriveView);

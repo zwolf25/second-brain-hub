@@ -64,7 +64,7 @@ async function setupAction(a) {
   if (a === "dismiss") { bannerOff = true; return renderSetup(); }
   if (a === "check") return check();
   if (a === "python") return api.openClaude(PYTHON_PROMPT);
-  if (a === "copy") { await navigator.clipboard.writeText(conn.command).catch(() => {}); return api.toast("Command copied"); }
+  if (a === "copy") return navigator.clipboard.writeText(conn.command).then(() => api.toast("Command copied"), () => api.toast("Could not copy. Select the command and copy it by hand."));
   // Native dialog: window.confirm() in this webview returns a Promise (always truthy), so it never actually asks.
   const replace = a === "replace";
   const msg = replace ? `This removes the existing “aiwork” connector (${conn.conflict}) and runs:\n\n${conn.command}\n\nContinue?` : `This copies the Todos server to the Hub's data folder and runs:\n\n${conn.command}\n\nContinue?`;
@@ -95,7 +95,7 @@ function render() {
     const rem = t.remind_at && t.status !== "done" ? `<div class="td-rem">${fired ? "🔔" : "⏰"} ${escapeHtml(fmt(t.remind_at))}${t.remind_msg ? ` · ${escapeHtml(t.remind_msg)}` : ""}</div>` : "";
     const menu = menuFor === t.id ? `<div class="td-menu">${presets.map((p) => `<button type="button" data-preset="${p.iso}">${p.label}</button>`).join("")}<button type="button" data-act="edit">Pick date and message…</button></div>` : "";
     return `<div class="td-row${fired ? " fired" : ""}${sel === t.id ? " sel" : ""}" data-id="${escapeHtml(t.id)}"${canDrag ? ' draggable="true"' : ""}>
-      ${canDrag ? '<span class="td-grip" title="Drag to reorder" aria-hidden="true">⠿</span>' : ""}<span class="td-dot s-${t.status}"></span>
+      ${canDrag ? '<span class="td-grip" title="Drag to reorder" aria-hidden="true">⠿</span>' : ""}<span class="td-dot s-${escapeHtml(t.status)}"></span>
       <div class="td-main" data-act="open" tabindex="0"><div class="td-title">${escapeHtml(t.title)} <span class="td-id">${escapeHtml(t.id)}</span></div>${rem}</div>
       ${fired ? '<button type="button" class="topbar-btn" data-act="bell">Snooze</button><button type="button" class="td-icon" data-act="dismiss" title="Dismiss reminder" aria-label="Dismiss reminder">✕</button>'
               : t.status === "done" ? "" : '<button type="button" class="td-icon" data-act="bell" title="Remind me" aria-label="Remind me">🔔+</button>'}

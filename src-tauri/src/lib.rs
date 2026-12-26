@@ -1347,6 +1347,9 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle();
             spawn_todo_reminders(handle.clone());
+            if let Some(home) = config::dirs_home() {
+                let _ = audit::write_hub_info(&home, &handle.package_info().version.to_string()); // best effort: the usage hook just omits the field
+            }
             {
                 use tauri_plugin_autostart::ManagerExt;
                 // The window starts hidden (tauri.conf.json); only a login launch (`--hidden`) keeps it that way.
