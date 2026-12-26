@@ -2550,7 +2550,7 @@ async function loadPipeline() {
 // Show-more for the two PMD lists: 5 rows, then a link that reveals the rest.
 const PL_FIRST = 5;
 const limited = (k, arr, on) => (on && !plMore[k] ? arr.slice(0, PL_FIRST) : arr);
-const showMore = (k, n) => (n > PL_FIRST ? `<div class="pl-showmore"><a data-pmore="${k}">${plMore[k] ? "Show less" : `Show ${n - PL_FIRST} more PMDs`}</a></div>` : "");
+const showMore = (k, n) => (n > PL_FIRST ? `<div class="pl-showmore"><button type="button" class="linklike" data-pmore="${k}">${plMore[k] ? "Show less" : `Show ${n - PL_FIRST} more PMDs`}</button></div>` : "");
 
 function renderPipeline() {
   const sum = document.querySelector("#pipeline-summary"), rows = document.querySelector("#pipeline-rows");
@@ -2573,7 +2573,7 @@ function renderPipeline() {
   if (active.length && !qd.dataset.seen) { qd.open = true; qd.dataset.seen = "1"; }
   document.querySelector("#pipeline-queues").innerHTML = active.map((q) => `<div class="pl-q"><span>${escapeHtml(q.name)}</span><span class="muted">${q.pending} waiting</span><button class="topbar-btn" data-run="${escapeHtml(queuePrompt(q))}">Process</button></div>`).join("") + (status.queues_skipped ? `<div class="muted">Some queues are owner machine only.</div>` : "");
   const labels = { wl: "1 · Win/Loss/Churn", pmd: "2 · PMDs", comp: "3 · Competitive" };
-  document.querySelector("#pipeline-tabs").innerHTML = Object.keys(labels).map((k) => `<button class="pl-tab ${k === plTab ? "on" : ""}" data-tab="${k}">${labels[k]} <i>${k === "comp" ? compTabCount(tabs.comp, status.competitors_added, status.competitors_watch) : stale(k)}</i></button>`).join("");
+  document.querySelector("#pipeline-tabs").innerHTML = Object.keys(labels).map((k) => `<button class="pl-tab ${k === plTab ? "on" : ""}" role="tab" aria-selected="${k === plTab}" data-tab="${k}">${labels[k]} <i>${k === "comp" ? compTabCount(tabs.comp, status.competitors_added, status.competitors_watch) : stale(k)}</i></button>`).join("");
   const list = tabs[plTab], need = list.filter((o) => o.stale);
   const newWhat = { wl: "new win/loss/churn records", pmd: "new stories and NPS responses",comp: "new records about this competitor" }[plTab];
   const asg = (o) => (plTab === "pmd" ? plData.assignments?.[o.name.replace(/^PMD:\s*/, "")] : null);
@@ -2626,7 +2626,7 @@ function vocDetail(g) {
   const others = g.others.map((o) => `${escapeHtml(VOC_TYPES[vocType(o)])} ${vocShown(o)} · ${escapeHtml(o.date)}${o.opp_name ? ` · ${escapeHtml(o.opp_name)}` : ""}`).join("<br>");
   const money = `${vocShown(r)}${r.acv_source && typeof r.acv === "number" ? ` <span class="muted">(${escapeHtml(r.acv_source)})</span>` : ""}${r.amount_flag && r.raw_amount ? ` <span class="muted">SFDC amount field says ${vocMoney(r.raw_amount)}, which looks wrong; check the opportunity</span>` : ""}${r.locations ? ` <span class="muted">${r.locations} locations</span>` : ""}`;
   return `<div class="pl-detail">${plLines([
-    ["Opportunity", `${escapeHtml(r.opp_name)}${r.sfdc_url ? ` <a data-ext="${escapeHtml(r.sfdc_url)}">Open in Salesforce</a>` : ""}`], ["Annual value", money],
+    ["Opportunity", `${escapeHtml(r.opp_name)}${r.sfdc_url ? ` <button type="button" class="linklike" data-ext="${escapeHtml(r.sfdc_url)}">Open in Salesforce</button>` : ""}`], ["Annual value", money],
     ["Reason code", escapeHtml(r.why)], ["Seller notes", escapeHtml(r.reason_text)],
     ["Competitor", escapeHtml(r.competitor)],
     ["Sales rep", escapeHtml(r.sales_rep)], ["CSM", escapeHtml(r.csm)], ["Contact", contact],
@@ -2715,10 +2715,10 @@ function renderVoc() {
   const canClaim = !!plClaimName;
   box.querySelector("#voc-list").innerHTML = groups.slice(0, 60).map((g) => {
     const r = g.best, t = vocType(r), open = plOpen.has(r.key);
-    const own = r.declined ? `<span class="muted">Declined: ${escapeHtml(r.declined)}</span> ${r.declined.startsWith("Auto:") ? "" : `<a data-undo="${r.key}">Undo</a>`}`
-      : r.claimed_by ? `<span>${escapeHtml(r.claimed_by)}</span> <a data-release="${r.key}">Release</a>`
+    const own = r.declined ? `<span class="muted">Declined: ${escapeHtml(r.declined)}</span> ${r.declined.startsWith("Auto:") ? "" : `<button type="button" class="linklike" data-undo="${r.key}">Undo</button>`}`
+      : r.claimed_by ? `<span>${escapeHtml(r.claimed_by)}</span> <button type="button" class="linklike" data-release="${r.key}">Release</button>`
       : canClaim ? `<button class="topbar-btn" data-claim="${r.key}">Claim</button>` : `<button class="topbar-btn" disabled title="No Second Brain inbox found for you, so Claim is off. Run onboarding to get one.">Claim</button>`;
-    const act = r.declined ? "" : r.requested_by || /requested|scheduled|done/i.test(r.status) ? `<span class="muted">Requested${r.requested_by ? ` by ${escapeHtml(r.requested_by)}` : ""}</span> ${r.requested_by ? `<a data-unreq="${r.key}">Clear</a>` : ""}` : `<button class="topbar-btn" data-req="${r.key}">Request VoC</button> <a data-dismiss="${r.key}">Dismiss</a>`;
+    const act = r.declined ? "" : r.requested_by || /requested|scheduled|done/i.test(r.status) ? `<span class="muted">Requested${r.requested_by ? ` by ${escapeHtml(r.requested_by)}` : ""}</span> ${r.requested_by ? `<button type="button" class="linklike" data-unreq="${r.key}">Clear</button>` : ""}` : `<button class="topbar-btn" data-req="${r.key}">Request VoC</button> <button type="button" class="linklike" data-dismiss="${r.key}">Dismiss</button>`;
     const badges = `${g.others.length ? `<span class="muted">+${g.others.length} more deal${g.others.length > 1 ? "s" : ""}</span>` : ""}`;
     return `<div class="pl-vrow"><div class="pl-vr"><span class="pl-tag ${t}">${escapeHtml(VOC_TYPES[t])}</span><div tabindex="0" role="button" data-open="${r.key}" class="pl-vmain"><b>${open ? "▾" : "▸"} ${escapeHtml(r.account)}</b> ${badges}<div class="muted">${vocShown(r)} · ${escapeHtml(r.date)} · ${escapeHtml((r.why || r.reason_text || "no reason recorded").slice(0, 110))}</div></div><div>${own}</div><div>${act}</div></div>${open ? vocDetail(g) : ""}</div>`;
   }).join("") + (groups.length > 60 ? `<div class="muted">Showing the top 60 of ${groups.length}. Search to narrow.</div>` : "") || `<div class="muted">No candidates match.</div>`;
@@ -2754,7 +2754,7 @@ function proofDetail(c) {
     ["Gaps", gaps], ["Tier", `Tier ${c.tier}: ${PROOF_TIER_NAME[c.tier] ?? "other"} (from the PMD index, used to break ties)`],
     ["Validate", c.validate.map((x) => proofCust(x, false)).join("") || `<span class="muted">No customer named in the PMD or tied to it by a story.</span>`],
     c.addon ? [`Discover (${escapeHtml(c.addon)} enabled)`, c.discover.map((x) => proofCust(x, true)).join("") || `<span class="muted">None left after the repeat and CSM limits.</span>`] : ["", ""],
-  ])}<div><a data-pdoc="${escapeHtml(c.key)}">Open the PMD</a></div></div>`;
+  ])}<div><button type="button" class="linklike" data-pdoc="${escapeHtml(c.key)}">Open the PMD</button></div></div>`;
 }
 const pfOpts = () => ({ query: plQuery.pmd, ...plProofFilter, mine: plProofFilter.mine ? plClaimName || "\u0000" : "" });
 function renderProofChips() {
@@ -2805,7 +2805,7 @@ function renderProof() {
   if (!on) return;
   const list = proofBuild(plProof.candidates, plData.proof_marks ?? {}, pfOpts());
   if (!box.querySelector("#pf-list")) {
-    box.innerHTML = `<div class="pl-vh"><b>PMD proof VoC backlog</b><span class="muted" id="pf-sub"></span><a data-pscale="1">How scores work</a></div><div id="pf-scale"></div>
+    box.innerHTML = `<div class="pl-vh"><b>PMD proof VoC backlog</b><span class="muted" id="pf-sub"></span><button type="button" class="linklike" data-pscale="1">How scores work</button></div><div id="pf-scale"></div>
       <div id="pf-next"></div><div id="pf-list"></div>`;
   }
   box.querySelector("#pf-sub").textContent = `${list.length} PMDs · ordered by total gap points, then tier · gaps update on their own when a PMD, story or customer record changes`;
@@ -2816,10 +2816,10 @@ function renderProof() {
   const canClaim = !!plClaimName;
   box.querySelector("#pf-list").innerHTML = (plMore.proof ? list.slice(0, 60) : list.slice(0, PL_FIRST)).map((c) => {
     const open = plProofOpen.has(c.key), k = escapeHtml(c.key);
-    const own = c.declined ? `<span class="muted">Dismissed: ${escapeHtml(c.declined)}</span> <a data-pundo="${k}">Undo</a>`
-      : c.claimed_by ? `<span>${escapeHtml(c.claimed_by)}</span> <a data-prelease="${k}">Release</a>`
+    const own = c.declined ? `<span class="muted">Dismissed: ${escapeHtml(c.declined)}</span> <button type="button" class="linklike" data-pundo="${k}">Undo</button>`
+      : c.claimed_by ? `<span>${escapeHtml(c.claimed_by)}</span> <button type="button" class="linklike" data-prelease="${k}">Release</button>`
       : canClaim ? `<button class="topbar-btn" data-pclaim="${k}">Claim</button>` : `<button class="topbar-btn" disabled title="No Second Brain inbox found for you, so Claim is off. Run onboarding to get one.">Claim</button>`;
-    const act = c.declined ? "" : c.requested_by ? `<span class="muted">Requested by ${escapeHtml(c.requested_by)}</span> <a data-punreq="${k}">Clear</a>` : `<button class="topbar-btn" data-pstart="${k}">Start VoC</button> <a data-pdismiss="${k}">Dismiss</a>`;
+    const act = c.declined ? "" : c.requested_by ? `<span class="muted">Requested by ${escapeHtml(c.requested_by)}</span> <button type="button" class="linklike" data-punreq="${k}">Clear</button>` : `<button class="topbar-btn" data-pstart="${k}">Start VoC</button> <button type="button" class="linklike" data-pdismiss="${k}">Dismiss</button>`;
     const flag = c.improved_since_claim ? `<span class="pl-rec go">Improved since claimed: re-check</span>` : "";
     return `<div class="pl-vrow" data-pk="${k}"><div class="pl-vr"><span class="pl-tag ${proofTag(c.worst)}">${c.total} pts</span><div tabindex="0" role="button" data-popen="${k}" class="pl-vmain"><b>${open ? "▾" : "▸"} ${escapeHtml(c.module)}</b> ${flag}<div class="muted">${escapeHtml(proofGapLine(c))} · ${c.validate.length} to validate${c.addon ? `, ${c.discover.length} to discover` : ""}${c.expected_only_benefits ? ` · ${c.expected_only_benefits} benefit claim${c.expected_only_benefits > 1 ? "s" : ""} unmeasured` : ""}</div></div><div>${own}</div><div>${act}</div></div>${open ? proofDetail(c) : ""}</div>`;
   }).join("") + (plMore.proof && list.length > 60 ? `<div class="muted">Showing the top 60 of ${list.length}. Search to narrow.</div>` : "") + showMore("proof", Math.min(list.length, 60)) || `<div class="muted">No PMDs match.</div>`;
@@ -2849,7 +2849,7 @@ function proofClick(t, d) {
     return launchClaudeCommand(`/sc-doc-skills:sc-pmd-proof-voc start ${k}`), true;
   }
   if (d("pdismiss")) {
-    t.closest(".pl-vr").lastElementChild.innerHTML = `<select data-preason="${d("pdismiss")}"><option value="">Why dismiss?</option>${PROOF_REASONS.map((x) => `<option>${escapeHtml(x)}</option>`).join("")}</select> <a data-pcancel="1">Cancel</a>`;
+    t.closest(".pl-vr").lastElementChild.innerHTML = `<select data-preason="${d("pdismiss")}"><option value="">Why dismiss?</option>${PROOF_REASONS.map((x) => `<option>${escapeHtml(x)}</option>`).join("")}</select> <button type="button" class="linklike" data-pcancel="1">Cancel</button>`;
     return true;
   }
 }
@@ -2895,7 +2895,7 @@ pipelineView.addEventListener("click", (e) => {
   }
   if (d("dismiss")) {
     const cell = t.closest(".pl-vr").lastElementChild;
-    cell.innerHTML = `<select data-reason="${d("dismiss")}"><option value="">Why dismiss?</option>${VOC_REASONS.map((x) => `<option>${escapeHtml(x)}</option>`).join("")}</select> <a data-cancel="1">Cancel</a>`;
+    cell.innerHTML = `<select data-reason="${d("dismiss")}"><option value="">Why dismiss?</option>${VOC_REASONS.map((x) => `<option>${escapeHtml(x)}</option>`).join("")}</select> <button type="button" class="linklike" data-cancel="1">Cancel</button>`;
   }
 });
 pipelineView.addEventListener("change", (e) => { const k = e.target.dataset?.reason; if (k && e.target.value) setVocMarker(k, "declined", e.target.value); });

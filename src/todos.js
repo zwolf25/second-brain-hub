@@ -78,7 +78,7 @@ function render() {
   const view = $("#todos-view");
   if (view.classList.contains("hidden")) return;
   const tabs = todoTabs(tasks);
-  $("#todos-tabs").innerHTML = tabs.map((t) => `<button type="button" class="td-tab${t.key === tab && !query ? " on" : ""}" data-tab="${t.key}">${t.label}<span class="td-n">${t.count}</span>${t.bell ? '<span class="td-bell" title="A reminder has gone off">🔔</span>' : ""}</button>`).join("");
+  $("#todos-tabs").innerHTML = tabs.map((t) => `<button type="button" class="td-tab${t.key === tab && !query ? " on" : ""}" role="tab" aria-selected="${t.key === tab && !query}" data-tab="${t.key}">${t.label}<span class="td-n">${t.count}</span>${t.bell ? '<span class="td-bell" title="A reminder has gone off">🔔</span>' : ""}</button>`).join("");
   const list = $("#todos-list");
   if (!tasks.length) {
     list.innerHTML = `<div class="td-empty"><strong>Nothing parked yet.</strong> A todo is a parking spot with context, not a checklist.<ul>

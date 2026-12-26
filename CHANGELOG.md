@@ -2,6 +2,12 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.30.1
+
+- **Why:** the third UI audit and the backlog review found small accessibility and robustness gaps, and the owner could not tell which collaborators run Windows.
+- **What:** (1) The 14 `<a data-...>` action links in `main.js` (Pipeline and PMD proof: Release, Undo, Clear, Show more, Open in Salesforce, Open the PMD, How scores work, Cancel) are now `<button type="button" class="linklike">`, so Tab reaches them and Enter/Space work. The four `.pl-*` link rules in `styles.css` also match `.linklike`, so the look should not change. (2) Pipeline and Todos tab strips carry `role="tablist"`, `role="tab"` and `aria-selected`; arrow-key roving was not added. (3) Window minimum 640 x 480 in `tauri.conf.json`. (4) `test.yml` runs `node --check src/doctor.js`. (5) The transcript-audit heartbeat now carries `os` (`std::env::consts::OS`), asserted in the heartbeat test. (6) `.pack` radius 10px became `--r-md` (8px). Left: root `font-size: 15px`, `.pl-dot` dark `#666`, the dark-only tokens.
+- **Not verified:** nothing was rendered or clicked in the app. Link look in light and dark, focus ring on the new buttons, tab announcement in a screen reader, and the 640 px window are unchecked (SMOKE-CHECKLIST 67). `cargo test` (129), clippy and the JS tests pass locally with `-D warnings`.
+
 ## 0.30.0
 
 - **Why:** collaborators had no quick way to tell the owner a skill needs a change or that a skill is missing; submit-suggestion existed but had to be remembered.

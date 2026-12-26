@@ -201,6 +201,7 @@ impl Audit {
         let mut hb = serde_json::json!({
             "user": self.slug, "last_scan": prev.get("last_scan"), "last_log_write": last_write,
             "pending_flush": pending.len(), "oldest_pending_ts": oldest, "hub_version": self.hub_version,
+            "os": std::env::consts::OS,
         });
         if let Some(d) = share {
             hb["doctor_worst"] = d["worst"].clone();
@@ -357,6 +358,7 @@ mod tests {
         assert!(hb["last_log_write"].is_string(), "last write survives an idle scan");
         assert_eq!(hb["pending_flush"], 0);
         assert_eq!(hb["hub_version"], "0.7.0", "owner can see who is behind on updates");
+        assert_eq!(hb["os"], std::env::consts::OS, "owner can see who runs Windows");
     }
 
     #[test]

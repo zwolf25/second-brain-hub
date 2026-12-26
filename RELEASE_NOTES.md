@@ -1,1 +1,1 @@
-The Skills page now groups skills into packs. You can switch a pack on or off, see the newest skills, and suggest a change or a new skill, all from the Hub. Also fixes the drop-down arrow and makes the Pipeline rows reachable by keyboard.
+Action links such as Release, Undo and Show more can now be reached with the keyboard, the Pipeline and Todos tabs are labelled for screen readers, and the window can no longer be shrunk too small to use.

@@ -1548,7 +1548,7 @@ label.transcripts-toggle {
 .pl-me { margin-left: auto; } .pl-me input { width: 8em; }
 .pl-tag { border-radius: var(--r-xs); padding: 0 6px; font-size: var(--fs-sm); background: var(--fill); color: var(--text-soft); }
 .pl-tag.loss { background: var(--red-bg); color: var(--red-fg); } .pl-tag.win { background: var(--ok-bg); color: var(--ok-fg); } .pl-tag.churn { background: var(--warn-bg); color: var(--warn-fg); }
-.pl-vr a, .pl-vh + .pl-chips a { color: var(--muted); font-size: var(--fs-sm); text-decoration: underline; cursor: pointer; margin-left: 0.4em; }
+.pl-vr a, .pl-vh + .pl-chips a, .pl-vr .linklike, .pl-vh + .pl-chips .linklike { color: var(--muted); font-size: var(--fs-sm); text-decoration: underline; cursor: pointer; margin-left: 0.4em; }
 
 .pl-vrow { border-top: 1px solid var(--line-soft); } .pl-vrow .pl-vr { border-top: 0; }
 .pl-vmain { cursor: pointer; }
@@ -1562,7 +1562,7 @@ label.transcripts-toggle {
 #voc-sort { padding: 3px 6px; }
 .pl-detail { grid-template-columns: 8em 1fr; column-gap: 0.8em; }
 .pl-dv { white-space: pre-wrap; overflow-wrap: anywhere; }
-.pl-detail a, .pl-sum a { color: var(--accent-text); cursor: pointer; text-decoration: underline; margin-left: 0.5em; }
+.pl-detail a, .pl-sum a, .pl-detail .linklike, .pl-sum .linklike { color: var(--accent-text); cursor: pointer; text-decoration: underline; margin-left: 0.5em; }
 .pl-detail > div:not(.pl-dv) { grid-column: 1 / -1; }
 .pl-vr select { width: 11em; max-width: 11em; text-overflow: ellipsis; font-size: var(--fs-sm); }
 
@@ -1603,7 +1603,7 @@ label.transcripts-toggle {
 .pl-toolbar input[type=search] { flex: 1 1 auto; width: 100%; }
 .pl-toolbar .topbar-btn { flex: none; display: inline-flex; align-items: center; gap: 0.35em; }
 .pl-showmore { padding: 0.4em 0 0.2em; font-size: var(--fs-sm); }
-.pl-showmore a { color: var(--accent-text); cursor: pointer; text-decoration: underline; }
+.pl-showmore a, .pl-showmore .linklike { color: var(--accent-text); cursor: pointer; text-decoration: underline; }
 .pl-scale-h { display: flex; gap: 0.8em; align-items: baseline; flex-wrap: wrap; margin-bottom: 0.3em; }
 .pl-scale-x { margin-left: auto; align-self: flex-start; }
 .pl-sr { display: grid; grid-template-columns: 8.5em minmax(0, 1.6fr) minmax(0, 1fr); gap: 0.8em; align-items: center; padding: 0.25em 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
@@ -1819,7 +1819,7 @@ input:focus-visible, select:focus-visible { outline-offset: 0; }
 /* One look for selects and text-like inputs outside the Todos dialog (which has its own, higher-specificity rule). */
 select, input[type="text"], input[type="number"], input[type="date"], input[type="datetime-local"] { padding: 0.35em 0.5em; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
 #rule-days { width: 4em; }
-.pl-vh a { color: var(--accent-text); font-size: var(--fs-sm); text-decoration: underline; cursor: pointer; white-space: nowrap; margin-left: auto; }
+.pl-vh a, .pl-vh .linklike { color: var(--accent-text); font-size: var(--fs-sm); text-decoration: underline; cursor: pointer; white-space: nowrap; margin-left: auto; }
 
 /* Disabled controls look disabled and lose the hover accent. */
 button:disabled, .topbar-btn:disabled, select:disabled, input:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -1866,7 +1866,7 @@ select,
 
 /* Skills page: By pack view */
 #skills-mode { margin-top: 0.6em; }
-.pack { margin: 0.7em 0 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); list-style: none; }
+.pack { margin: 0.7em 0 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--panel); list-style: none; }
 .pack-head { display: flex; align-items: center; gap: 0.8em; padding: 0.7em 0.9em; cursor: pointer; }
 .pack-main { flex: 1; min-width: 0; }
 .pack-title { font-weight: 600; font-size: var(--fs-base); display: flex; gap: 0.5em; align-items: center; flex-wrap: wrap; }
