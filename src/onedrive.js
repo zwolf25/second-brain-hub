@@ -1,5 +1,5 @@
 // OneDrive page and health pill. Rust onedrive.rs probes every 5 min and on Refresh; this renders the result.
-import { escapeHtml, onedriveSummary, onedriveDetails } from "./lib.js";
+import { escapeHtml, checkStateWord, onedriveSummary, onedriveDetails } from "./lib.js";
 
 let invoke, listen, toast, showView, syncMenuDot, getVersion;
 
@@ -47,7 +47,7 @@ function renderOneDrivePage(status) {
     })
     .join("");
   document.querySelector("#onedrive-checks").innerHTML = status.checks
-    .map((c) => `<li><span class="od-dot od-dot-${c.state}"></span>${escapeHtml(c.label)}</li>`)
+    .map((c) => `<li><span class="od-dot od-dot-${c.state}" aria-hidden="true"></span><span class="sr-only">${checkStateWord(c.state)}: </span>${escapeHtml(c.label)}</li>`)
     .join("");
   stubsCard.classList.toggle("hidden", status.platform !== "macos");
   autoScanStubs(status);

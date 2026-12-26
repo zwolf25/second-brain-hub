@@ -1,5 +1,6 @@
 :root {
   --r-xs: 4px;
+  --ctl-h: 30px; /* one height for search inputs and the buttons beside them */
   --r-sm: 6px;
   --r-md: 8px;
   --r-pill: 999px;
@@ -8,6 +9,9 @@
   --text: #0f0f0f;
   --surface: #fff;
   --panel: #fff;
+  --line-menu: var(--line);
+  --mark-bg: var(--alert-bg);
+  --mark-fg: currentcolor;
   --on-accent: #fff; /* text on filled accent, red and dark badges: white in both themes */
   --inset: #f6f6f6;
   --canvas: #fbfbfb;
@@ -96,6 +100,7 @@
     --info-fg: #a9c1ff;
     --overlay: rgba(30, 30, 30, 0.85);
     --scrim: rgba(0, 0, 0, 0.55);
+    --dot-idle: #666;
     --line-menu: #3a3f58;
     --mark-bg: #5c4f00;
     --mark-fg: #fff3a3;
@@ -427,7 +432,7 @@ body {
    reindex, logs, settings) — a fixed height (not just padding) so a
    text-only button and an icon-only button line up pixel-for-pixel. */
 .topbar-btn {
-  height: 30px;
+  height: var(--ctl-h);
   padding: 0 0.7em;
   display: inline-flex;
   align-items: center;
@@ -509,7 +514,8 @@ body {
 }
 
 .result-snippet b {
-  background: var(--alert-bg);
+  background: var(--mark-bg);
+  color: var(--mark-fg);
 }
 
 .result-meta {
@@ -1585,14 +1591,6 @@ label.transcripts-toggle {
 @media (max-width: 760px) { .pl-primary { grid-template-columns: 1fr; } }
 .pl-vr > div:last-child { flex: 0 0 auto; max-width: 12em; }
 
-@media (prefers-color-scheme: dark) {
-  .pl-dot { background: #666; }
-}
-
-@media (prefers-color-scheme: dark) {
-  .result-snippet b { background: var(--mark-bg); color: var(--mark-fg); }
-}
-
 .pl-vh b { white-space: nowrap; flex: none; }
 .pl-vr > .pl-tag { flex: 0 0 9em; box-sizing: border-box; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pl-row .pl-acts { display: flex; gap: 0.5em; align-items: center; flex: none; }
@@ -1812,7 +1810,7 @@ label.transcripts-toggle {
 
 /* Shared form-control polish (0.27.0): app blue for native checkboxes/radios, one search-box look, one focus ring. */
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); }
-input[type="search"], #search-input, #skills-search, #td-q, #sub-q, #map-search, #transcripts-search { padding: 0.5em 0.8em; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
+input[type="search"], #search-input, #skills-search, #td-q, #sub-q, #map-search, #transcripts-search { box-sizing: border-box; height: var(--ctl-h); padding: 0 0.8em; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 input:focus-visible, select:focus-visible { outline-offset: 0; }
 
@@ -1900,7 +1898,7 @@ select,
 
 .skills-search-line { display: flex; gap: 0.6em; align-items: center; }
 .skills-search-line input { flex: 1; width: auto; }
-.suggest-new-btn { height: 30px; padding: 0 0.9em; font-size: var(--fs-sm); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--accent-text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
+.suggest-new-btn { height: var(--ctl-h); padding: 0 0.9em; font-size: var(--fs-sm); border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--accent-text); font: inherit; font-size: var(--fs-sm); font-weight: 600; cursor: pointer; white-space: nowrap; }
 .suggest-new-btn:hover, .suggest-new-btn:focus-visible { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .skill-suggest-btn { height: 26px; padding: 0 0.75em; font: inherit; font-size: var(--fs-sm); font-weight: 600; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--text-strong); cursor: pointer; flex: none; }
 .skill-suggest-btn:hover, .skill-suggest-btn:focus-visible { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
@@ -1917,3 +1915,15 @@ select,
 .pack-install:disabled { opacity: 0.6; cursor: default; }
 .skill-seepack-btn { height: 26px; padding: 0 0.75em; font: inherit; font-size: var(--fs-sm); font-weight: 600; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--accent-text); cursor: pointer; flex: none; }
 .skill-seepack-btn:hover, .skill-seepack-btn:focus-visible { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+
+/* Transcripts and Search, same fix as Skills: the banners, bars and hints above the list are fixed height, so on a short window the list was a few lines tall.
+   The whole page scrolls instead, with the top bar (Transcripts) or search row (Search) pinned. */
+#transcripts-view { overflow-y: auto; }
+#transcripts-view .skills-list { flex: none; overflow: visible; }
+#transcripts-view > .topbar { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+#search-view { overflow-y: auto; }
+#search-view .panel { flex: none; }
+#search-view .results { flex: none; overflow: visible; }
+#search-view .search-row { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-bottom: 0.4em; }
+#search-view .result { scroll-margin-top: 7em; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

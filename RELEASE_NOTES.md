@@ -1,1 +1,1 @@
-The Skills page now scrolls as one page, so the pack list is no longer squeezed into a tiny box. Packs you don't have yet show an Install button, and Recently added skills from them have a See pack button.
+Transcripts and Search now scroll as one page, so their lists are no longer squeezed on a short window. Search boxes and the buttons next to them are the same height, and the OneDrive and Doctor check lists name each result in text as well as color.

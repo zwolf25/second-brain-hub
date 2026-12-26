@@ -365,7 +365,7 @@ let transcriptsPage = 0;
 const transcriptsSearch = document.querySelector("#transcripts-search");
 
 function renderTranscripts() {
-  const scroll = transcriptsList.scrollTop;
+  const scroll = transcriptsView.scrollTop;
   const dups = transcriptRows.filter((r) => r.duplicate_of);
   const hiddenCount = transcriptRows.filter((r) => r.hidden && !r.duplicate_of).length;
   document.querySelector("#transcripts-hidden-label").textContent = `Show hidden (${hiddenCount})`;
@@ -422,7 +422,7 @@ function renderTranscripts() {
     `;
     transcriptsList.appendChild(li);
   }
-  transcriptsList.scrollTop = scroll;
+  transcriptsView.scrollTop = scroll;
   renderSelectionBar();
 }
 
@@ -909,7 +909,7 @@ function openTranscript(vtt) {
     transcriptsNotice(row.open_path ? "That markdown file is missing — it was moved or deleted." : "Not converted yet — try again in a moment.");
     return;
   }
-  transcriptsScroll = transcriptsList.scrollTop;
+  transcriptsScroll = transcriptsView.scrollTop;
   openInViewer(row.open_path, "transcripts");
 }
 
@@ -940,12 +940,12 @@ transcriptsSearch.addEventListener("input", resetPage);
 document.querySelector("#transcripts-prev").addEventListener("click", () => {
   transcriptsPage--;
   renderTranscripts();
-  transcriptsList.scrollTop = 0;
+  transcriptsView.scrollTop = 0;
 });
 document.querySelector("#transcripts-next").addEventListener("click", () => {
   transcriptsPage++;
   renderTranscripts();
-  transcriptsList.scrollTop = 0;
+  transcriptsView.scrollTop = 0;
 });
 
 document.querySelector("#transcripts-setup-btn").addEventListener("click", async () => {
@@ -2512,7 +2512,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     else if (viewerReturnTo === "transcripts") {
       // List DOM is untouched while the viewer is up, so selection/filters survive; only scroll resets.
       showView("transcripts");
-      transcriptsList.scrollTop = transcriptsScroll;
+      transcriptsView.scrollTop = transcriptsScroll;
     } else showSearchView();
   });
   viewerAskBtn.addEventListener("click", () => {

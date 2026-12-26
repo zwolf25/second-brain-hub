@@ -1,6 +1,6 @@
 // Doctor page. Rust doctor.rs runs the vault's doctor-scan.py plus Hub checks; this renders the report as variant C
 // (summary banner first, then cards). The only fix action is one button that opens Claude with the doctor skill.
-import { escapeHtml, doctorSummary, doctorDetails } from "./lib.js";
+import { escapeHtml, checkStateWord, doctorSummary, doctorDetails } from "./lib.js";
 import { onedriveWorst, onedriveLine, showOneDriveView } from "./onedrive.js";
 
 let invoke, toast, showView, syncMenuDot, openClaude, getVersion;
@@ -33,7 +33,7 @@ function render() {
   document.querySelector("#doctor-passed").classList.toggle("hidden", !good.length);
   document.querySelector("#doctor-passed summary").textContent = `${good.length} checks passed`;
   document.querySelector("#doctor-checks").innerHTML = good
-    .map((c) => `<li><span class="od-dot od-dot-g"></span>${escapeHtml(c.label)}</li>`)
+    .map((c) => `<li><span class="od-dot od-dot-g" aria-hidden="true"></span><span class="sr-only">${checkStateWord("g")}: </span>${escapeHtml(c.label)}</li>`)
     .join("");
   document.querySelector("#doctor-checked").textContent = `Last checked ${new Date(report.checked_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
   renderOd();

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { plainHeading, todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, packView, packPill, packHint, packConfirm, packSwitchable, packInstallable, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt } from "./lib.js";
+import { plainHeading, todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, packView, packPill, packHint, packConfirm, packSwitchable, packInstallable, checkStateWord, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -534,4 +534,8 @@ test("suggestion prompts", () => {
   assert.match(suggestNewPrompt("cohort", []), /searched for "cohort" and nothing fit/);
   assert.match(suggestNewPrompt("prd", [{ name: "sc-prd-doc" }, { name: "write-spec" }]), /saw: sc-prd-doc, write-spec/);
   assert.doesNotMatch(suggestNewPrompt("  "), /searched for/);
+});
+
+test("checkStateWord: every dot state has a word", () => {
+  assert.deepEqual(["g", "y", "r", "x", undefined].map(checkStateWord), ["OK", "Warning", "Problem", "Not checked", "Not checked"]);
 });

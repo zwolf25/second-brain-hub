@@ -2,6 +2,12 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.30.3
+
+- **Why:** the 0.30.2 Skills scroll fix pointed at the same bug elsewhere (a fixed-height stack above a list that scrolls alone), and the owner saw search inputs much taller than the Filter button beside them.
+- **What:** (1) Transcripts and Search scroll as whole pages, as Skills does; the Transcripts top bar and the Search row are sticky; `main.js` now reads and resets `transcriptsView.scrollTop` instead of the list's; result rows get `scroll-margin-top` so keyboard navigation does not park under the sticky row. (2) TD-54: one `--ctl-h` (30px) token for `.topbar-btn`, `.suggest-new-btn` and every search input (padding `0 0.8em`), replacing the 0.5em vertical padding (about 37px). (3) TD-48: the OneDrive and Doctor check rows say their state in text (`checkStateWord` in `lib.js`, hidden `.sr-only` word, dot `aria-hidden`), not by dot color alone. (4) TD-51: `--line-menu`, `--mark-bg`, `--mark-fg` have light values, the result highlight uses the tokens in both themes, and the `.pl-dot` dark `#666` override became `--dot-idle: #666` in the dark block (so the OneDrive idle dot is also `#666` in dark, was `#bbb`). Left: root `font-size: 15px`.
+- **Not verified:** nothing rendered or clicked. No Rust change, so `cargo test` was not rerun (last green on 0.30.2). Needs a look at Transcripts with rows selected, Search with all three banners, input and button heights on every search row, and dark mode (SMOKE-CHECKLIST 69).
+
 ## 0.30.2
 
 - **Why:** on the default 800 x 600 window the Skills pack list sat in a few-line scroll box (the banner, search row, hint and Recently added box, new in 0.30.0, are fixed height), and a pack missing on the machine (UX review) showed "Not installed" with no way to install it.

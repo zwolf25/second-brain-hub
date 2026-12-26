@@ -609,3 +609,6 @@ export function suggestNewPrompt(query, close = []) {
   } else t += " Check whether an existing skill already does what I describe before we file a new one.";
   return t + " Then ask me what the skill should do and show the draft before filing.";
 }
+
+/** Words for a status dot, so a check row says its state in text and not by color alone. States: g, y, r; anything else ("x") was not checked. */
+export const checkStateWord = (state) => ({ g: "OK", y: "Warning", r: "Problem" })[state] ?? "Not checked";
