@@ -2,7 +2,7 @@ import { initDoctor, showDoctorView, doctorWorst, refreshDoctor } from "./doctor
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
 import { initTodos, showTodosView, refreshTodos } from "./todos.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
-import { plainHeading, STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName, proofBuild, proofGapLine, proofTag, PROOF_LABELS, PROOF_TIERS, packView, packPill, packHint, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt, packConfirm, packSwitchable } from "./lib.js";
+import { plainHeading, STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName, proofBuild, proofGapLine, proofTag, PROOF_LABELS, PROOF_TIERS, packView, packPill, packHint, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt, packConfirm, packSwitchable, packInstallable } from "./lib.js";
 
 const { invoke, convertFileSrc } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;

@@ -1,1 +1,1 @@
-Transcripts and Search now scroll as one page, so their lists are no longer squeezed on a short window. Search boxes and the buttons next to them are the same height, and the OneDrive and Doctor check lists name each result in text as well as color.
+Fixes the Skills page, which would not open in 0.30.2 and 0.30.3. Search boxes and the Filter button beside them now match in text size and style.

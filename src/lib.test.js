@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { plainHeading, todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, packView, packPill, packHint, packConfirm, packSwitchable, packInstallable, checkStateWord, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
@@ -170,7 +171,6 @@ test("vocBuild mine keeps only rows claimed or requested by that person", () => 
 });
 
 test("NAV_KEYS matches the <kbd> hints in index.html", async () => {
-  const { readFileSync } = await import("node:fs");
   const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
   const hints = [...html.matchAll(/<kbd>⌘(.)<\/kbd>/g)].map((m) => m[1]);
   assert.deepEqual(hints, Object.keys(NAV_KEYS)); // same order: numbers follow the menu, top to bottom
@@ -538,4 +538,14 @@ test("suggestion prompts", () => {
 
 test("checkStateWord: every dot state has a word", () => {
   assert.deepEqual(["g", "y", "r", "x", undefined].map(checkStateWord), ["OK", "Warning", "Problem", "Not checked", "Not checked"]);
+});
+
+test("main.js imports every lib.js export it uses", () => {
+  const main = readFileSync(new URL("./main.js", import.meta.url), "utf8");
+  const lib = readFileSync(new URL("./lib.js", import.meta.url), "utf8");
+  const exported = [...lib.matchAll(/export (?:const|function) (\w+)/g)].map((m) => m[1]);
+  const imported = main.match(/import \{([^}]*)\} from "\.\/lib\.js"/)[1].split(",").map((x) => x.trim());
+  const body = main.replace(/import \{[^}]*\} from "\.\/lib\.js";/, "");
+  const missing = exported.filter((e) => !imported.includes(e) && new RegExp(`\\b${e}\\b`).test(body));
+  assert.deepEqual(missing, []);
 });

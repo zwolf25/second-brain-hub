@@ -2,6 +2,12 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.30.4
+
+- **Why:** the owner updated to 0.30.3 and could not open the Skills page; the Subscribers search box and Filter button also looked slightly off in a screenshot.
+- **What:** (1) `main.js` used `packInstallable` (added in 0.30.2) without importing it from `lib.js`, so `renderRecent` threw a ReferenceError inside `showSkillsView` before `showView("skills")` ran. Added the import, plus a `lib.test.js` test that fails when `main.js` uses any `lib.js` export it does not import. (2) `styles.css`: search inputs set `appearance: none` (macOS WebKit keeps native searchfield styling on `type=search`, which can override height and border), and buttons beside a search box (`.search-inputs`, `.sb-search`) use the input's text size.
+- **Not verified:** nothing rendered or clicked. `node --check` and the earlier tests could not catch the missing import, because they never load `main.js`; the new test does. No Rust change, so `cargo test` was not rerun. The control alignment fix is a best guess from one screenshot.
+
 ## 0.30.3
 
 - **Why:** the 0.30.2 Skills scroll fix pointed at the same bug elsewhere (a fixed-height stack above a list that scrolls alone), and the owner saw search inputs much taller than the Filter button beside them.

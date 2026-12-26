@@ -63,6 +63,7 @@ Other Dependabot PRs: #11 and #13 passed CI. #10 (`walkdir`) passed Windows; its
 ## Done
 | ID | Item | Release |
 |----|------|---------|
+| Hotfix 0.30.4 | Skills page opened with a ReferenceError (`packInstallable` not imported in `main.js`); new test guards every `lib.js` export `main.js` uses. Search inputs `appearance: none`, buttons beside them use the input text size. Not rendered (0.30.4). |
 | TD-54, TD-48, TD-51, plus Transcripts and Search scroll | Shared `--ctl-h` height for search inputs and buttons; Transcripts and Search scroll as whole pages (sticky bar and row); OneDrive and Doctor check rows name their state in text; dark-only tokens given light values, `.pl-dot` dark override removed. Left: root `font-size: 15px` (a base size). Not rendered or clicked (SMOKE-CHECKLIST 69). | 0.30.3 |
 | TD-55, F-36 | Skills page scrolls as a whole (search row sticky); Install button for `not_installed` packs (`packs::install`, `install_pack`), See pack button on Recently added rows of not-installed packs. Not rendered or clicked (SMOKE-CHECKLIST 68). | 0.30.2 |
 | TD-44, TD-47, TD-45, TD-46, F-24 (Hub side) | Action links are buttons (14 sites), Pipeline/Todos tab ARIA (no arrow keys), window minimum 640 x 480, CI checks `doctor.js`, `os` in the transcript-audit heartbeat (Hub version was already there; `usage-tracking/` still lacks both). Plus `.pack` radius to `--r-md`. Not rendered or clicked (SMOKE-CHECKLIST 67). | 0.30.1 |

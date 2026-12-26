@@ -1810,7 +1810,7 @@ label.transcripts-toggle {
 
 /* Shared form-control polish (0.27.0): app blue for native checkboxes/radios, one search-box look, one focus ring. */
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); }
-input[type="search"], #search-input, #skills-search, #td-q, #sub-q, #map-search, #transcripts-search { box-sizing: border-box; height: var(--ctl-h); padding: 0 0.8em; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
+input[type="search"], #search-input, #skills-search, #td-q, #sub-q, #map-search, #transcripts-search { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: var(--ctl-h); padding: 0 0.8em; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 input:focus-visible, select:focus-visible { outline-offset: 0; }
 
@@ -1927,3 +1927,6 @@ select,
 #search-view .search-row { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-bottom: 0.4em; }
 #search-view .result { scroll-margin-top: 7em; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Buttons beside a search box use the box's text size, so the pair reads as one row. */
+.search-inputs > .topbar-btn, .sb-search > .topbar-btn { font-size: var(--fs-base); }
