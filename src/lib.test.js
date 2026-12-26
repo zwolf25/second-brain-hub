@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { plainHeading, todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, packView, packPill, packHint, packConfirm, packSwitchable, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt } from "./lib.js";
+import { plainHeading, todoFired, todoTabs, todoVisible, todoPresets, todoPrompt, todoUndoPatch, subTotals, subRows, subGroups, subCounts, subOptions, subChips, subDefaults, subMatchedAlias, normalizeName, subDay, subMoney, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, onedriveSummary, onedriveDetails, doctorSummary, doctorDetails, pipelineTabs, vocPriority, vocVisible, vocType, vocScore, vocBuild, proofBuild, proofGapLine, proofTag, vocMoney, vocDaysLeft, updateErrorText, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, packView, packPill, packHint, packConfirm, packSwitchable, packInstallable, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt } from "./lib.js";
 
 test("fuzzyScore: subsequence match, tighter span scores lower, miss is null", () => {
   assert.equal(fuzzyScore("wo", "Work Orders"), 1);
@@ -486,6 +486,8 @@ test("packPill and packHint: core, on, off, not installed", () => {
   assert.equal(packPill({ state: "on" }).cls, "on");
   assert.match(packHint({ state: "off", plugin: "p" }), /claude plugin enable p@sc-pm-skills/);
   assert.equal(packHint({ state: "on" }), "");
+  assert.match(packHint({ state: "not_installed", plugin: "p" }), /claude plugin install p@sc-pm-skills/);
+  assert.deepEqual(["on", "off", "not_installed"].map((state) => packInstallable({ state })), [false, false, true]);
 });
 
 test("packConfirm and packSwitchable", () => {

@@ -549,7 +549,7 @@ export function packPill(p) {
 /** What to tell the user about an off or missing pack. Read-only for now: the command is shown, not run. */
 export function packHint(p) {
   if (p.state === "off") return `Off. Switch it on with: claude plugin enable ${p.plugin}@sc-pm-skills, then start a new session.`;
-  if (p.state === "not_installed") return `Not installed. See ONBOARDING section 3a, or ask Claude to run skill-finder.`;
+  if (p.state === "not_installed") return `Not installed. Click Install, or run: claude plugin install ${p.plugin}@sc-pm-skills`;
   return "";
 }
 
@@ -564,6 +564,7 @@ export function packConfirm(p, enable) {
 }
 
 /** A pack gets a switch unless it is Core or not installed (the Hub never runs `claude plugin install`). */
+export const packInstallable = (p) => p.state === "not_installed";
 export const packSwitchable = (p) => !p.core && (p.state === "on" || p.state === "off");
 
 /**

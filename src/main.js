@@ -1764,6 +1764,7 @@ function packRows(rows, q) {
       <div class="pack-head" role="button" tabindex="0" aria-expanded="${searched || openPacks.has(p.plugin)}">
         <span class="pack-caret" aria-hidden="true">▸</span>
         ${packSwitchable(p) ? `<label class="pack-sw" title="${p.state === "on" ? "Turn off" : "Turn on"}"><input type="checkbox" data-pack-sw="${escapeHtml(p.plugin)}" ${p.state === "on" ? "checked" : ""} aria-label="${escapeHtml(p.label)} on or off" /><i></i></label>` : ""}
+        ${packInstallable(p) ? `<button type="button" class="pack-install" data-pack-install="${escapeHtml(p.plugin)}">Install</button>` : ""}
         <div class="pack-main">
           <div class="pack-title">${escapeHtml(p.label)} <span class="pack-pill ${pill.cls}">${pill.text}</span></div>
           <div class="pack-sub">${escapeHtml(p.description)}</div>
@@ -1808,7 +1809,7 @@ function renderRecent(q) {
   const items = allPacks && skillsMode === "packs" && !q ? recentSkills(allPacks) : [];
   skillsRecent.classList.toggle("hidden", !items.length);
   skillsRecent.innerHTML = items.length
-    ? `<h3>Recently added</h3><ul class="skills-list">${items.map(({ pack: p, skill: s }) => `<li class="skill-row"><div class="skill-row-head"><span class="skill-name">${escapeHtml(s.name)}</span> <span class="pack-pill ${packPill(p).cls}">${escapeHtml(p.label)}${p.state === "on" || p.core ? "" : ` · ${packPill(p).text}`}</span><span class="muted">${escapeHtml(s.added)}</span><span class="skill-actions"><button class="skill-suggest-btn" data-sug-plugin="${escapeHtml(p.plugin)}" data-sug-name="${escapeHtml(s.name)}" title="Opens Claude Code to suggest a change to this skill">Suggest update</button>${p.state === "on" ? `<button class="skill-run-btn" data-skill="${escapeHtml(s.name)}">Run</button>` : ""}</span></div><div class="skill-desc">${escapeHtml(s.description)}</div></li>`).join("")}</ul>`
+    ? `<h3>Recently added</h3><ul class="skills-list">${items.map(({ pack: p, skill: s }) => `<li class="skill-row"><div class="skill-row-head"><span class="skill-name">${escapeHtml(s.name)}</span> <span class="pack-pill ${packPill(p).cls}">${escapeHtml(p.label)}${p.state === "on" || p.core ? "" : ` · ${packPill(p).text}`}</span><span class="muted">${escapeHtml(s.added)}</span><span class="skill-actions">${packInstallable(p) ? "" : `<button class="skill-suggest-btn" data-sug-plugin="${escapeHtml(p.plugin)}" data-sug-name="${escapeHtml(s.name)}" title="Opens Claude Code to suggest a change to this skill">Suggest update</button>`}${p.state === "on" ? `<button class="skill-run-btn" data-skill="${escapeHtml(s.name)}">Run</button>` : ""}${packInstallable(p) ? `<button class="skill-seepack-btn" data-seepack="${escapeHtml(p.plugin)}" title="Opens the pack so you can read about it and choose to install">See pack</button>` : ""}</span></div><div class="skill-desc">${escapeHtml(s.description)}</div></li>`).join("")}</ul>`
     : "";
 }
 skillsRecent.addEventListener("click", (e) => skillBtnClick(e));
@@ -1876,7 +1877,20 @@ skillsList.addEventListener("keydown", (e) => {
   if (head && e.target === head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); togglePack(head); }
 });
 
-skillsList.addEventListener("click", (e) => {
+skillsList.addEventListener("click", async (e) => {
+  const ib = e.target.closest?.("[data-pack-install]");
+  if (ib) {
+    const p = allPacks.find((x) => x.plugin === ib.dataset.packInstall);
+    ib.disabled = true; ib.textContent = "Installing...";
+    try {
+      allPacks = await invoke("install_pack", { plugin: p.plugin });
+      showPackMsg(`${p.label} is installed and on. This applies to new Claude sessions: start a new one to see it.`, false);
+    } catch (err) {
+      showPackMsg(String(err), true);
+    }
+    applySkillsSearch();
+    return;
+  }
   if (e.target.closest(".pack-sw")) return; // the switch is handled by its change event, it must not open or close the card
   const head = e.target.closest(".pack-head");
   if (head) { togglePack(head); return; }
@@ -1890,6 +1904,12 @@ skillsList.addEventListener("click", (e) => {
 
 // Run / Suggest buttons on any skill row. The Hub sends nothing itself: Claude opens with the prompt filled in.
 function skillBtnClick(e) {
+  const see = e.target.closest(".skill-seepack-btn");
+  if (see) {
+    openPacks.add(see.dataset.seepack);
+    applySkillsSearch();
+    return skillsList.querySelector(`li[data-pack="${CSS.escape(see.dataset.seepack)}"]`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
   const run = e.target.closest(".skill-run-btn");
   if (run) return launchClaudeCommand(`/${run.dataset.skill}`);
   const sug = e.target.closest(".skill-suggest-btn");

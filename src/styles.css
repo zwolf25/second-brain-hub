@@ -1906,3 +1906,14 @@ select,
 .skill-suggest-btn:hover, .skill-suggest-btn:focus-visible { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
 .skill-actions { display: inline-flex; gap: 0.5em; align-items: center; margin-left: auto; }
 .no-results-cta { margin-top: 0.6em; }
+
+/* Skills page: the banner, search row, hint and Recently added box are fixed-height, so on a short window they left the pack list a few lines to scroll in.
+   The whole page scrolls instead, with the search row pinned. */
+#skills-view { overflow-y: auto; }
+#skills-view .skills-list { flex: none; overflow: visible; }
+#skills-view .skills-search-row { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-bottom: 0.4em; }
+.pack-install { flex: none; height: 26px; padding: 0 0.9em; font-size: var(--fs-sm); font-weight: 600; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--accent-text); }
+.pack-install:hover, .pack-install:focus-visible { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
+.pack-install:disabled { opacity: 0.6; cursor: default; }
+.skill-seepack-btn { height: 26px; padding: 0 0.75em; font: inherit; font-size: var(--fs-sm); font-weight: 600; border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--accent-text); cursor: pointer; flex: none; }
+.skill-seepack-btn:hover, .skill-seepack-btn:focus-visible { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }

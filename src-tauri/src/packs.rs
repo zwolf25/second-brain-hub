@@ -120,10 +120,59 @@ pub fn list_packs(shared_vault_root: &Path, home: &Path) -> Option<Vec<PackInfo>
     )
 }
 
+/// Run `claude <args>` with no shell and a 30 s limit. Errors carry the exact command so the user can run it by hand.
+fn run_claude(claude: &Path, args: &[&str]) -> Result<(), String> {
+    let manual = format!("claude {}", args.join(" "));
+    let mut cmd = Command::new(claude);
+    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let mut child = cmd.spawn().map_err(|_| format!("The `claude` command was not found. Run this yourself in a terminal:\n{manual}"))?;
+    let start = Instant::now();
+    loop {
+        if child.try_wait().map_err(|e| e.to_string())?.is_some() {
+            break;
+        }
+        if start.elapsed() > Duration::from_secs(30) {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(format!("`{manual}` did not finish in 30 seconds."));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    if !out.status.success() {
+        let msg = String::from_utf8_lossy(if out.stderr.is_empty() { &out.stdout } else { &out.stderr }).trim().to_string();
+        return Err(if msg.is_empty() { format!("`{manual}` failed.") } else { msg });
+    }
+    Ok(())
+}
+
+/// Install a catalog pack that `installed_plugins.json` does not list. Only for state "not_installed": an installed pack
+/// (on or off) is never touched, so this cannot re-enable a disabled plugin or move versions. The marketplace is refreshed first
+/// because a new pack is often newer than the local copy; a failed refresh is ignored (the install then reports the real problem).
+pub fn install(shared_vault_root: &Path, home: &Path, claude: &Path, plugin: &str) -> Result<Vec<PackInfo>, String> {
+    let packs = list_packs(shared_vault_root, home).ok_or("The pack list could not be read, so nothing was changed.")?;
+    let pack = packs.iter().find(|p| p.plugin == plugin).ok_or_else(|| format!("{plugin} is not a known pack, so nothing was changed."))?;
+    if pack.state != "not_installed" {
+        return Err(format!("{} is already installed, so nothing was changed.", pack.label));
+    }
+    let _ = run_claude(claude, &["plugin", "marketplace", "update", "sc-pm-skills"]);
+    run_claude(claude, &["plugin", "install", &format!("{plugin}@sc-pm-skills")])?;
+    let after = list_packs(shared_vault_root, home).ok_or("The pack list could not be re-read after the install.")?;
+    match after.iter().find(|p| p.plugin == plugin) {
+        Some(p) if p.state != "not_installed" => Ok(after),
+        _ => Err(format!("The command finished but {plugin} is still not installed. Run `claude plugin install {plugin}@sc-pm-skills` in a terminal and check its output.")),
+    }
+}
+
 /// Turn a pack on or off with the Claude CLI: `claude plugin enable|disable <plugin>@sc-pm-skills`, no shell, 30 s limit.
 /// The name must be a pack in the catalog (the CLI exits 0 and writes junk keys for an unknown name), Core cannot be turned
-/// off, and a plugin that is not installed is refused: `install` would re-enable a disabled plugin and change versions,
-/// so the Hub never runs it. The state is re-read afterwards and returned; the Hub never writes `settings.json` itself.
+/// off, and a plugin that is not installed is refused here: `install` would re-enable a disabled plugin and change versions,
+/// so only `install` below runs it, and only for a pack that is not installed. The state is re-read afterwards and returned; the Hub never writes `settings.json` itself.
 pub fn set_enabled(shared_vault_root: &Path, home: &Path, claude: &Path, plugin: &str, enable: bool) -> Result<Vec<PackInfo>, String> {
     let packs = list_packs(shared_vault_root, home).ok_or("The pack list could not be read, so nothing was changed.")?;
     let pack = packs.iter().find(|p| p.plugin == plugin).ok_or_else(|| format!("{plugin} is not a known pack, so nothing was changed."))?;
@@ -135,31 +184,7 @@ pub fn set_enabled(shared_vault_root: &Path, home: &Path, claude: &Path, plugin:
     }
     let target = format!("{plugin}@sc-pm-skills");
     let verb = if enable { "enable" } else { "disable" };
-    let mut cmd = Command::new(claude);
-    cmd.args(["plugin", verb, &target]).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
-    let mut child = cmd.spawn().map_err(|_| format!("The `claude` command was not found. Run this yourself in a terminal:\nclaude plugin {verb} {target}"))?;
-    let start = Instant::now();
-    loop {
-        if child.try_wait().map_err(|e| e.to_string())?.is_some() {
-            break;
-        }
-        if start.elapsed() > Duration::from_secs(30) {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(format!("`claude plugin {verb} {target}` did not finish in 30 seconds."));
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
-    if !out.status.success() {
-        let msg = String::from_utf8_lossy(if out.stderr.is_empty() { &out.stdout } else { &out.stderr }).trim().to_string();
-        return Err(if msg.is_empty() { format!("`claude plugin {verb} {target}` failed.") } else { msg });
-    }
+    run_claude(claude, &["plugin", verb, &target])?;
     let after = list_packs(shared_vault_root, home).ok_or("The pack list could not be re-read after the change.")?;
     let want = if enable { "on" } else { "off" };
     match after.iter().find(|p| p.plugin == plugin) {
@@ -263,5 +288,22 @@ mod tests {
         // CLI refusal: its own stderr is shown
         let bad = fake_claude(h.path(), "echo 'Cannot disable core: needed by x' >&2; exit 1");
         assert_eq!(set_enabled(v.path(), h.path(), &bad, "opt-p", false).unwrap_err(), "Cannot disable core: needed by x");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn install_only_runs_for_a_pack_that_is_not_installed() {
+        let (v, h) = setup(None, Some(r#"{"plugins":{"core-p@sc-pm-skills":[{}],"opt-p@sc-pm-skills":[{}]}}"#));
+        let never = Path::new("/nonexistent/claude");
+        assert!(install(v.path(), h.path(), never, "nope").unwrap_err().contains("not a known pack"));
+        assert!(install(v.path(), h.path(), never, "opt-p").unwrap_err().contains("already installed"));
+        let installed = h.path().join(".claude/plugins/installed_plugins.json");
+        let ok = fake_claude(h.path(), &format!(r#"[ "$2" = install ] && echo '{{"plugins":{{"core-p@sc-pm-skills":[{{}}],"opt-p@sc-pm-skills":[{{}}],"new-p@sc-pm-skills":[{{}}]}}}}' > {}"#, installed.display()));
+        let after = install(v.path(), h.path(), &ok, "new-p").unwrap();
+        assert_eq!(after.iter().find(|p| p.plugin == "new-p").unwrap().state, "on");
+        // exits 0 but nothing installed: reported, not trusted
+        let (v2, h2) = setup(None, Some(r#"{"plugins":{"core-p@sc-pm-skills":[{}]}}"#));
+        let noop = fake_claude(h2.path(), "exit 0");
+        assert!(install(v2.path(), h2.path(), &noop, "new-p").unwrap_err().contains("still not installed"));
     }
 }

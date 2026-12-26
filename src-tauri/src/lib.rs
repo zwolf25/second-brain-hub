@@ -1029,6 +1029,18 @@ async fn set_pack_enabled(state: State<'_, Arc<AppState>>, plugin: String, enabl
         .map_err(|e| e.to_string())?
 }
 
+/// Install a pack that is not installed yet (see `packs::install`). Returns the refreshed pack list.
+#[tauri::command]
+async fn install_pack(state: State<'_, Arc<AppState>>, plugin: String) -> Result<Vec<packs::PackInfo>, String> {
+    let shared_raw_path = state.config.lock_recover().shared_raw_path.clone();
+    let root = shared_raw_path.as_deref().and_then(|p| p.parent()).ok_or("No shared vault is set up.")?.to_path_buf();
+    let home = config::dirs_home().ok_or("Couldn't find your home folder.")?;
+    let claude = todos_setup::claude_bin();
+    tauri::async_runtime::spawn_blocking(move || packs::install(&root, &home, &claude, &plugin))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 /// Stems of a wiki family (the hub plus its children), or None for "all wikis".
 fn family_filter(state: &AppState, family: Option<String>) -> Option<std::collections::HashSet<String>> {
     let hub = family.filter(|f| !f.is_empty())?;
@@ -1492,6 +1504,7 @@ pub fn run() {
             get_skills,
             get_packs,
             set_pack_enabled,
+            install_pack,
             render_markdown,
             can_edit_markdown,
             get_link_health,

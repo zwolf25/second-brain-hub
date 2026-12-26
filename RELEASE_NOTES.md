@@ -1,1 +1,1 @@
-Action links such as Release, Undo and Show more can now be reached with the keyboard, the Pipeline and Todos tabs are labelled for screen readers, and the window can no longer be shrunk too small to use.
+The Skills page now scrolls as one page, so the pack list is no longer squeezed into a tiny box. Packs you don't have yet show an Install button, and Recently added skills from them have a See pack button.

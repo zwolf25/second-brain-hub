@@ -2,6 +2,12 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.30.2
+
+- **Why:** on the default 800 x 600 window the Skills pack list sat in a few-line scroll box (the banner, search row, hint and Recently added box, new in 0.30.0, are fixed height), and a pack missing on the machine (UX review) showed "Not installed" with no way to install it.
+- **What:** (1) `#skills-view` scrolls as a whole, `.skills-list` no longer scrolls on its own there, and the search row is sticky (end of `styles.css`). (2) `packs.rs`: `run_claude` pulled out of `set_enabled` (same messages), new `install` and a Tauri command `install_pack`; an Install button on `not_installed` pack cards (`main.js`, `packInstallable` in `lib.js`); the pack hint now names the install command. Install runs only for a pack not in `installed_plugins.json`, so it cannot re-enable a disabled plugin. (3) Recently added rows for a not-installed pack get a See pack button and no Suggest update or Run (you cannot suggest a change to a skill you do not have) that opens that pack card and scrolls to it. One Rust test (not found, already installed, success, exit 0 with nothing installed) and one JS assertion block.
+- **Not verified:** nothing rendered or clicked in the app. Real Install click (needs a pack that is not installed; `sc-ux-review` was installed by hand on the owner's Mac first), scroll at 800 x 600 and 640 x 480 in light and dark, and the Transcripts and Settings pages that share the old scroll pattern (SMOKE-CHECKLIST 68).
+
 ## 0.30.1
 
 - **Why:** the third UI audit and the backlog review found small accessibility and robustness gaps, and the owner could not tell which collaborators run Windows.
