@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 0.31.0
+
+- **Why:** `/wiki-cleanup` freshness was a banner on the Search page, a one-off nag with its own snooze. Doctor is where setup and upkeep status already lives, and the Home page work (todo sbhh1) needs Search free of banners.
+- **What:** (1) `lib.rs` `cleanup_check(age)` adds a "Maintenance" group to `doctor_check`: green "Wiki cleanup: last run N days ago" under 28 days, a yellow `cleanup` finding at 28+ days or when no stamp exists ("Open in Claude" runs `/wiki-cleanup`). Skipped when no raw folder is configured. Test in `cleanup_age_tests`. (2) Removed the 🧹 banner (`index.html`), `refreshCleanupBanner`, its 28-day constant and 7-day snooze (`main.js`). `get_cleanup_age` stays registered for the Home page. (3) User-facing strings no longer name the owner ("the Second Brain owner", "Copy details").
+- **Outside this repo:** `second-brain-doctor` skill check 13 (wiki cleanup freshness), because `doctor-scan.py` cannot see the personal-vault stamp.
+- **Not verified:** the Doctor card and ☰ badge in the running app, and that a "Maintenance" group header renders (render_check not run).
+
 ## 0.30.5
 
 - **Why:** F-24 was half done. The transcript-audit heartbeat carried `hub_version` and `os`, but the `usage-tracking/` heartbeat (written by the Claude Code hook, not the Hub) did not, so the owner could not tell who is behind on updates or who runs Windows among people who have the hook but not transcript audit.

@@ -104,7 +104,7 @@ pub fn evaluate(outcome: Outcome, mut native: Vec<Finding>, native_checks: Vec<C
             "skills-repo/scripts/doctor-scan.py is missing, so the vault may not be synced yet.",
             &["Check OneDrive is syncing the Second Brain folder.", "Press Refresh at the top.", RUN_DOCTOR])),
         Outcome::Failed(why) => findings.push(f("scan_failed", "Doctor", "red", "Doctor scan failed", &why,
-            &["Press Refresh at the top.", "If it keeps failing, use Copy details and send them to Zac."])),
+            &["Press Refresh at the top.", "If it keeps failing, use Copy details and send them to the Second Brain owner."])),
         Outcome::Ok(text) => match serde_json::from_str::<Value>(&text) {
             Ok(Value::Object(map)) => {
                 if map.get("schema").and_then(Value::as_i64).unwrap_or(0) != SCRIPT_SCHEMA {

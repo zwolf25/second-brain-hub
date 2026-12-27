@@ -106,7 +106,7 @@ export function initDoctor(deps) {
   document.querySelector("#doctor-copy").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(doctorDetails(report, await getVersion()));
-      toast("Copied. Paste it to Zac.");
+      toast("Copied. Send it to the Second Brain owner.");
     } catch {
       toast("Couldn't copy.", { error: true });
     }

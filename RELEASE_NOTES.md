@@ -1,1 +1,1 @@
-The Hub now shares its version and operating system with the Claude Code usage hook, so the team can see who is behind on updates. Failed Request VoC clicks and failed clipboard copies now say so instead of failing silently, and a few internal values are escaped more carefully.
+Wiki cleanup reminders now live on the Doctor page instead of a banner on Search. Doctor shows when you last ran /wiki-cleanup and offers a one-click Open in Claude once it is a month overdue. Messages that used to name a person now say "the Second Brain owner".

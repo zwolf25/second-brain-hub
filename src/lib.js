@@ -35,7 +35,7 @@ export function onedriveSummary(status) {
   };
 }
 
-// Plain text a collaborator can paste to Zac when a fix doesn't work.
+// Plain text a collaborator can paste to the owner when a fix doesn't work.
 export function onedriveDetails(status, version = "", lastRestart = "") {
   if (!status) return "OneDrive status not checked yet.";
   const lines = [`Second Brain Hub ${version} OneDrive details (${status.platform}), ${new Date(status.checked_at * 1000).toISOString()}`];
@@ -46,7 +46,7 @@ export function onedriveDetails(status, version = "", lastRestart = "") {
   return lines.join("\n");
 }
 
-// Doctor page header: the "N things to fix" count, the first step to do, and the plain-text copy for Zac. Info findings never count.
+// Doctor page header: the "N things to fix" count, the first step to do, and the plain-text copy for the owner. Info findings never count.
 export function doctorSummary(report) {
   const todo = (report?.findings ?? []).filter((f) => f.severity !== "info").sort((a, b) => (a.severity === "red" ? 0 : 1) - (b.severity === "red" ? 0 : 1));
   const first = todo[0];

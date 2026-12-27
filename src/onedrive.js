@@ -43,7 +43,7 @@ function renderOneDrivePage(status) {
       return `<div class="od-card od-${cls}"><h3>${escapeHtml(i.title)}${label ? `<span class="od-pill od-pill-${cls}">${label}</span>` : ""}</h3>
         <p>${escapeHtml(i.detail)}</p>
         ${i.steps.length ? `<div class="od-what">What to do</div><ol>${i.steps.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ol>` : ""}
-        ${i.can_open ? `<div class="od-acts"><button class="topbar-btn" data-od="open">Open OneDrive</button>${canRestart(status, i) ? `<button class="topbar-btn" data-od="restart"${restarting ? " disabled" : ""}>${restarting ? "Restarting…" : "Restart OneDrive"}</button>` : ""}<button class="topbar-btn" data-od="copy">Copy details for Zac</button></div>` : ""}</div>`;
+        ${i.can_open ? `<div class="od-acts"><button class="topbar-btn" data-od="open">Open OneDrive</button>${canRestart(status, i) ? `<button class="topbar-btn" data-od="restart"${restarting ? " disabled" : ""}>${restarting ? "Restarting…" : "Restart OneDrive"}</button>` : ""}<button class="topbar-btn" data-od="copy">Copy details</button></div>` : ""}</div>`;
     })
     .join("");
   document.querySelector("#onedrive-checks").innerHTML = status.checks
@@ -140,7 +140,7 @@ async function restartOneDrive() {
     );
   } catch (e) {
     lastRestart = `Restart OneDrive: failed: ${e}`;
-    toast(`${e} If this keeps happening, use "Copy details for Zac".`, { error: true });
+    toast(`${e} If this keeps happening, use "Copy details".`, { error: true });
   } finally {
     restarting = false;
     await refreshOneDrive();
@@ -173,7 +173,7 @@ export function initOneDrive(deps) {
     if (act === "copy") {
       try {
         await navigator.clipboard.writeText(onedriveDetails(onedriveStatus, await getVersion(), lastRestart));
-        toast("Copied. Paste it to Zac in Teams or Slack.");
+        toast("Copied. Send it to the Second Brain owner in Teams or Slack.");
       } catch (err) {
         toast(`Couldn't copy: ${err}`, { error: true });
       }

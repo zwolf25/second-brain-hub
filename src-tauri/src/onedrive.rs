@@ -130,7 +130,7 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
             s(&[
                 "Open the shared library in your browser and choose \"Add shortcut to My files\".",
                 "Wait for the folder to appear under OneDrive in your file browser.",
-                "Press Refresh. If it never appears, use \"Copy details\" and send them to Zac.",
+                "Press Refresh. If it never appears, use \"Copy details\" and send them to the Second Brain owner.",
             ]),
         ));
     }
@@ -145,7 +145,7 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
                 format!("Click the OneDrive cloud icon in the {place}. If it says \"Syncing paused\", choose Resume. If it asks you to sign in, do that."),
                 "If uploads still fail, press \"Restart OneDrive\" below (or quit OneDrive and reopen it). Enter your Fortive password if asked. This is common after a password change.".into(),
                 "Wait a few minutes, then press Refresh here.".into(),
-                "If it still fails, unlink your account in OneDrive's settings and sign in again. If it fails after that, use \"Copy details for Zac\".".into(),
+                "If it still fails, unlink your account in OneDrive's settings and sign in again. If it fails after that, use \"Copy details\".".into(),
             ],
         ));
     }
@@ -157,7 +157,7 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
             &format!("{n} item(s) have waited {} minutes and the count has not gone down. You may have lost access to the shared library, or OneDrive is paused. Changes you make may not reach teammates.", i.stuck_mins),
             vec![
                 format!("Click the OneDrive cloud icon in the {place} and look for \"Syncing paused\", \"Storage full\" or a sign-in warning."),
-                "Open the shared Second Brain library in your browser. If it says you need access, ask Zac to restore it.".into(),
+                "Open the shared Second Brain library in your browser. If it says you need access, ask the Second Brain owner to restore it.".into(),
                 "If you have access, press \"Restart OneDrive\" below (or quit OneDrive and reopen it). Enter your Fortive password if asked.".into(),
                 "Press Refresh here.".into(),
             ],
@@ -205,7 +205,7 @@ pub fn evaluate(i: &Inputs, now: u64) -> Status {
             detail: format!("The Hub confirms OneDrive is running, signed in and your folder is present. It can't yet tell whether files are uploading, so a quiet failure would not show here. If teammates stop seeing your changes, open the OneDrive icon in the {place} and look for warnings."),
             steps: s(&[
                 "If teammates stop seeing your changes, press \"Restart OneDrive\" below.",
-                "If that does not help, press \"Copy details for Zac\" and send them, including what happened when you restarted.",
+                "If that does not help, press \"Copy details\" and send them, including what happened when you restarted.",
             ]),
             can_open: true,
         });

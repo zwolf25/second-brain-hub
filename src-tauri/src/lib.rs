@@ -842,6 +842,22 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468
 }
 
+/// Wiki-cleanup freshness for Doctor: green under 28 days, yellow at 28+ or when no run is recorded.
+const CLEANUP_DUE_DAYS: i64 = 28;
+fn cleanup_check(age: Option<i64>) -> (doctor::Check, Option<doctor::Finding>) {
+    let due = age.is_none_or(|d| d >= CLEANUP_DUE_DAYS);
+    let label = match age { Some(d) if !due => format!("Wiki cleanup: last run {d} days ago"), _ => "Wiki cleanup".into() };
+    let check = doctor::Check { group: "Maintenance".into(), label, state: if due { "y" } else { "g" } };
+    let finding = due.then(|| doctor::Finding {
+        id: "cleanup".into(), group: "Maintenance".into(), severity: "yellow",
+        title: "Wiki cleanup is overdue".into(),
+        detail: match age { Some(d) => format!("Last run {d} days ago. A monthly run keeps your wikis accurate."), None => "No /wiki-cleanup run is recorded yet. A monthly run keeps your wikis accurate.".into() },
+        steps: vec!["Run /wiki-cleanup in Claude.".into()],
+        actions: vec![doctor::Action { kind: "claude", label: "Open in Claude".into(), arg: "/wiki-cleanup".into() }],
+    });
+    (check, finding)
+}
+
 fn cleanup_age_days(stamp: &std::path::Path, today: i64) -> Option<i64> {
     let text = std::fs::read_to_string(stamp).ok()?;
     let mut it = text.trim().get(..10)?.split('-').map(|n| n.parse::<i64>().ok());
@@ -923,7 +939,7 @@ fn doctor_check(app: &AppHandle) -> doctor::Report {
         native.push(Finding { id: format!("onedrive:{}", i.code), group: "Hub".into(), severity: i.severity, title: i.title.clone(), detail: i.detail.clone(), steps: i.steps.clone(), actions: vec![doctor::Action { kind: "page", label: "Open OneDrive page".into(), arg: "onedrive".into() }] });
     }
     let (c, f) = mark(!matches!(*state.status.lock_recover(), IndexStatus::Error), "Search index OK", "yellow", "index_error", "The search index failed to build",
-        "The last rebuild hit an error, so search results may be stale.", &["Press Rebuild index.", "If it fails again, use Copy details and send them to Zac."]); checks.push(c);
+        "The last rebuild hit an error, so search results may be stale.", &["Press Rebuild index.", "If it fails again, use Copy details and send them to the Second Brain owner."]); checks.push(c);
     native.extend(f.map(|mut x| { x.actions = vec![doctor::Action { kind: "reindex", label: "Rebuild index".into(), arg: String::new() }]; x }));
     // Todos are optional, so a missing setup is info (never turns the page yellow).
     if let Ok(dir) = app.path().app_data_dir() {
@@ -934,6 +950,13 @@ fn doctor_check(app: &AppHandle) -> doctor::Report {
         if !ok { native.push(Finding { id: "todos".into(), group: "Hub".into(), severity: "info", title: "Todos are not connected to Claude".into(),
             detail: "The Todos list works, but Claude can't read or add to it yet.".into(), steps: vec!["Press Set up Todos.".into()],
             actions: vec![doctor::Action { kind: "todos_setup", label: "Set up Todos".into(), arg: String::new() }, doctor::Action { kind: "page", label: "Open Todos".into(), arg: "todos".into() }] }); }
+    }
+    // Only users with a raw folder have a cleanup stamp location (same rule as get_cleanup_age).
+    let cleanup_stamp = state.config.lock_recover().raw_path.as_deref().and_then(|r| r.parent()).map(|p| p.join("logs/wiki-cleanup-last-run.txt"));
+    if let Some(stamp) = cleanup_stamp {
+        let (c, f) = cleanup_check(cleanup_age_days(&stamp, chrono_today_days()));
+        checks.push(c);
+        native.extend(f);
     }
     let report = doctor::evaluate(outcome, native, checks, od.checked_at);
     let mut codes: Vec<&str> = report.findings.iter().filter(|f| f.severity != "info").map(|f| f.id.split(':').next().unwrap_or("")).collect();
@@ -1556,6 +1579,9 @@ mod cleanup_age_tests {
         std::fs::write(&f, "garbage").unwrap();
         assert_eq!(cleanup_age_days(&f, today), None);
         assert_eq!(cleanup_age_days(&dir.join("missing"), today), None);
+        assert!(cleanup_check(Some(27)).1.is_none());
+        assert_eq!(cleanup_check(Some(28)).1.unwrap().severity, "yellow");
+        assert!(cleanup_check(None).1.unwrap().detail.contains("No /wiki-cleanup run"));
     }
 }
 
