@@ -1,0 +1,32 @@
+[
+ {
+  "version": "1.0.0",
+  "date": "2026-12-27",
+  "notes": "Second Brain Hub now opens on a Home page: a Start here list of anything that needs you (OneDrive, updates, Doctor), a search box that looks across wikis, skills, todos, transcripts, subscribers and Market Intel at once, recently updated wikis, new skills, your todos and recent transcripts, a setup health check, and the latest release notes with a list of past releases. Search is now called Wikis and holds Search, Map and Link health tabs; Doctor shows a Link health summary. Home is ⌘1 and Wikis is ⌘2."
+ },
+ {
+  "version": "0.31.0",
+  "date": "2026-12-26",
+  "notes": "Wiki cleanup reminders now live on the Doctor page instead of a banner on Search. Doctor shows when you last ran /wiki-cleanup and offers a one-click Open in Claude once it is a month overdue. Messages that used to name a person now say \"the Second Brain owner\"."
+ },
+ {
+  "version": "0.30.5",
+  "date": "2026-12-26",
+  "notes": "The Hub now shares its version and operating system with the Claude Code usage hook, so the team can see who is behind on updates. Failed Request VoC clicks and failed clipboard copies now say so instead of failing silently, and a few internal values are escaped more carefully."
+ },
+ {
+  "version": "0.30.4",
+  "date": "2026-12-26",
+  "notes": "Fixes the Skills page, which would not open in 0.30.2 and 0.30.3. Search boxes and the Filter button beside them now match in text size and style."
+ },
+ {
+  "version": "0.30.3",
+  "date": "2026-12-25",
+  "notes": "Transcripts and Search now scroll as one page, so their lists are no longer squeezed on a short window. Search boxes and the buttons next to them are the same height, and the OneDrive and Doctor check lists name each result in text as well as color."
+ },
+ {
+  "version": "0.30.2",
+  "date": "2026-12-25",
+  "notes": "The Skills page now scrolls as one page, so the pack list is no longer squeezed into a tiny box. Packs you don't have yet show an Install button, and Recently added skills from them have a See pack button."
+ }
+]

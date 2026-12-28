@@ -549,3 +549,89 @@ test("main.js imports every lib.js export it uses", () => {
   const missing = exported.filter((e) => !imported.includes(e) && new RegExp(`\\b${e}\\b`).test(body));
   assert.deepEqual(missing, []);
 });
+
+import { homeTier, homeRank, homeHealth, todoHome, todoStatusLabel, nextReminderMs, homeAttention, releasesFor } from "./lib.js";
+
+test("homeTier: exact 3, prefix 2, contains 1, none 0", () => {
+  assert.deepEqual(["Pricing", "Pricing and packaging", "Competitive pricing", "Work orders"].map((x) => homeTier(x, "pricing")), [3, 2, 1, 0]);
+  assert.equal(homeTier("Anything", ""), 0);
+  assert.equal(homeTier(null, "x"), 0);
+});
+
+test("homeRank: best title tier first, ties by fixed order, empty groups dropped", () => {
+  const g = (key, ...titles) => ({ key, rows: titles.map((title) => ({ title })) });
+  const out = homeRank([g("wikis", "Corrigo notes"), g("skills"), g("todos", "Corrigo"), g("intel", "Corrigo notes")], "corrigo");
+  assert.deepEqual(out.map((x) => x.key), ["todos", "wikis", "intel"]);
+  assert.deepEqual(out.map((x) => x.best), [true, false, false]);
+  const tie = homeRank([g("subscribers", "Acme Corrigo"), g("wikis", "Acme Corrigo")], "corrigo");
+  assert.deepEqual(tie.map((x) => x.key), ["wikis", "subscribers"]);
+  assert.equal(homeRank([g("wikis", "zzz")], "corrigo")[0].best, false); // body-only hit: no best-match tag
+});
+
+test("homeRank: frozen keeps the order and appends late groups", () => {
+  const g = (key, title) => ({ key, rows: [{ title }] });
+  const out = homeRank([g("wikis", "x"), g("todos", "corrigo"), g("intel", "corrigo")], "corrigo", ["todos", "wikis"]);
+  assert.deepEqual(out.map((x) => x.key), ["todos", "wikis", "intel"]);
+});
+
+test("homeAttention orders onedrive, update, doctor and honors snooze", () => {
+  const s = { onedrive: { banner: "OneDrive needs attention: x.", snoozed: false }, update: { version: "1.0.0", body: "" }, doctor: { count: 2, worst: "yellow", first: "Fix it." } };
+  assert.deepEqual(homeAttention(s).map((a) => a.id), ["onedrive", "update", "doctor"]);
+  assert.deepEqual(homeAttention({ ...s, onedrive: { ...s.onedrive, snoozed: true } }).map((a) => a.id), ["update", "doctor"]);
+  assert.equal(homeAttention({ doctor: { count: 1, worst: "red", first: "A." } })[0].text, "1 thing to fix. Start here: A.");
+  assert.deepEqual(homeAttention({}), []);
+  assert.deepEqual(homeAttention({ ...s, inbox: 2, raw: 1 }).map((a) => a.id), ["onedrive", "update", "doctor", "inbox", "raw"]);
+  assert.deepEqual(homeAttention({ inbox: 0, raw: null }), []);
+  assert.equal(homeAttention({ inbox: 1 })[0].text, "1 item in your inbox.");
+});
+
+test("releasesFor keeps installed and older, newest first, numeric compare", () => {
+  const rows = [{ version: "0.9.0" }, { version: "1.0.0" }, { version: "0.31.0" }, { version: "0.10.0" }];
+  assert.deepEqual(releasesFor(rows, "0.31.0").map((r) => r.version), ["0.31.0", "0.10.0", "0.9.0"]);
+  assert.deepEqual(releasesFor(null, "1.0.0"), []);
+});
+
+test("homeHealth combines Doctor and wiki-cleanup freshness", () => {
+  const ok = { count: 0, worst: "ok" };
+  assert.deepEqual(homeHealth(null, null), { sev: "blue", lines: ["Checking your setup…"] });
+  assert.deepEqual(homeHealth(ok, null), { sev: "green", lines: ["Everything Doctor checks looks healthy."] });
+  assert.equal(homeHealth(ok, { age: 12 }).sev, "green");
+  assert.equal(homeHealth(ok, { age: 12 }).lines[1], "Wiki cleanup last ran 12 days ago.");
+  assert.equal(homeHealth(ok, { age: 1 }).lines[1], "Wiki cleanup last ran 1 day ago.");
+  assert.equal(homeHealth(ok, { age: 0 }).lines[1], "Wiki cleanup last ran today.");
+  assert.equal(homeHealth(ok, { age: 28 }).sev, "yellow");
+  assert.match(homeHealth(ok, { age: 28 }).lines[1], /due/);
+  assert.equal(homeHealth(ok, { age: null }).sev, "yellow");
+  assert.equal(homeHealth({ count: 2, worst: "red" }, { age: 40 }).sev, "red");
+  assert.equal(homeHealth({ count: 1, worst: "yellow" }, { age: 3 }).lines[0], "1 thing to fix in Doctor.");
+});
+
+test("todoHome lists in-progress then new, with the Todos page's status names", () => {
+  const t = (id, status) => ({ id, title: id, status });
+  const h = todoHome([t("a", "open"), t("b", "in_progress"), t("c", "blocked"), t("d", "done"), t("e", "open"), t("f", "open"), t("g", "in_progress")]);
+  assert.deepEqual(h.rows.map((r) => r.id), ["b", "g", "a"]);
+  assert.equal(h.count, "2 in progress, 3 new, 1 on hold");
+  assert.equal(todoHome([t("x", "done")]).count, "nothing active");
+  const past = new Date(Date.now() - 3600e3).toISOString(), soon = new Date(Date.now() + 3600e3).toISOString();
+  const r = todoHome([t("a", "open"), t("b", "in_progress"), { ...t("c", "blocked"), remind_at: past }, { ...t("d", "open"), remind_at: soon }, { ...t("e", "done"), remind_at: past }]);
+  assert.deepEqual(r.rows.map((x) => x.id), ["c", "b", "a"]);
+  assert.equal(r.fired, 1);
+  assert.equal(r.count, "1 reminder, 1 in progress, 2 new, 1 on hold");
+  assert.deepEqual(["open", "in_progress", "blocked", "done"].map(todoStatusLabel), ["New", "In Progress", "On-Hold", "Done (14d)"]);
+});
+
+test("homeAttention adds a reminders card after Doctor and before the inbox", () => {
+  const ids = homeAttention({ doctor: { count: 1, worst: "yellow", first: "x" }, reminders: 2, inbox: 1, raw: 0 }).map((a) => a.id);
+  assert.deepEqual(ids, ["doctor", "reminders", "inbox"]);
+  assert.equal(homeAttention({ reminders: 1 })[0].text, "1 reminder has gone off.");
+  assert.equal(homeAttention({ reminders: 2 })[0].text, "2 reminders have gone off.");
+  assert.deepEqual(homeAttention({ reminders: 0 }), []);
+});
+
+test("nextReminderMs picks the soonest future reminder on an unfinished todo", () => {
+  const now = Date.parse("2026-12-27T12:00:00Z"), at = (m) => new Date(now + m * 60000).toISOString();
+  const t = (status, remind_at) => ({ status, remind_at });
+  assert.equal(nextReminderMs([t("open", at(30)), t("open", at(10)), t("open", at(-5)), t("done", at(1))], now), 10 * 60000);
+  assert.equal(nextReminderMs([t("open", at(-5)), t("open", null)], now), null);
+  assert.equal(nextReminderMs([t("open", at(60 * 24 * 60))], now), 2 ** 31 - 1);
+});

@@ -1,6 +1,7 @@
 import { initDoctor, showDoctorView, doctorWorst, refreshDoctor } from "./doctor.js";
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
 import { initTodos, showTodosView, refreshTodos } from "./todos.js";
+import { initHome, showHome } from "./home.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
 import { plainHeading, STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName, proofBuild, proofGapLine, proofTag, PROOF_LABELS, PROOF_TIERS, packView, packPill, packHint, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt, packConfirm, packSwitchable, packInstallable } from "./lib.js";
 
@@ -13,6 +14,7 @@ const { relaunch } = window.__TAURI__.process;
 const { getVersion } = window.__TAURI__.app;
 
 const onboarding = document.querySelector("#onboarding");
+const homeView = document.querySelector("#home-view");
 const searchView = document.querySelector("#search-view");
 const viewerView = document.querySelector("#viewer-view");
 const mapView = document.querySelector("#map-view");
@@ -220,9 +222,9 @@ openOsDefaultSettingsBtn.addEventListener("click", () => {
 
 // Every top-level section toggles through this one helper instead of each
 // show*View() hand-repeating a `classList` line per sibling section.
-const VIEWS = { onboarding, search: searchView, viewer: viewerView, map: mapView, skills: skillsView, transcripts: transcriptsView, onedrive: onedriveView, doctor: doctorView, pipeline: pipelineView, subscribers: subscribersView, todos: todosView };
-const VIEW_TITLES = { onboarding: "Settings", search: "Search", map: "Neural Map", skills: "Skills", transcripts: "Transcripts", onedrive: "OneDrive Heartbeat", doctor: "Doctor", pipeline: "Market Intelligence Pipeline", subscribers: "Subscribers", todos: "Todos" };
-let currentView = "search";
+const VIEWS = { onboarding, home: homeView, releases: document.querySelector("#releases-view"), search: searchView, viewer: viewerView, map: mapView, skills: skillsView, transcripts: transcriptsView, onedrive: onedriveView, doctor: doctorView, pipeline: pipelineView, subscribers: subscribersView, todos: todosView };
+const VIEW_TITLES = { onboarding: "Settings", home: "Second Brain Hub", releases: "Releases", search: "Wikis", map: "Wikis", skills: "Skills", transcripts: "Transcripts", onedrive: "OneDrive Heartbeat", doctor: "Doctor", pipeline: "Market Intelligence Pipeline", subscribers: "Subscribers", todos: "Todos" };
+let currentView = "home";
 let hasVault = false;
 function showView(name) {
   for (const [key, el] of Object.entries(VIEWS)) el.classList.toggle("hidden", key !== name);
@@ -234,7 +236,8 @@ function showView(name) {
 function syncHeader() {
   document.querySelector("#app-header").classList.toggle("hidden", currentView === "viewer" || (currentView === "onboarding" && !hasVault));
   document.querySelector("#page-title").textContent = VIEW_TITLES[currentView] ?? "";
-  statusEl.classList.toggle("hidden", currentView !== "search");
+  // The Wikis page always shows the index status; Home shows it only while indexing or on error, so an early search is not a silent empty result.
+  statusEl.classList.toggle("hidden", !(currentView === "search" || (currentView === "home" && indexNeedsAttention)));
 }
 
 async function showSettingsView() {
@@ -250,8 +253,18 @@ async function showSettingsView() {
   document.querySelector("#app-version-value").textContent = await getVersion();
 }
 
+function showHomeView(restore = false) {
+  showView("home");
+  showHome(restore === true);
+  refreshRawBadge();
+  refreshInboxBadge();
+  refreshSharedRawBadge();
+}
+
 function showSearchView() {
   showView("search");
+  markWikiTab("search");
+  refreshHealthCount();
   searchInput.value = "";
   loadFamilies().then(runSearch);
   invoke("get_index_status").then(renderStatus);
@@ -904,13 +917,17 @@ let transcriptsScroll = 0;
 // opens its original (the Rust side resolves open_path). Back restores scroll.
 function openTranscript(vtt) {
   const row = transcriptRows.find((r) => r.vtt === vtt);
-  if (!row) return;
+  if (row) openTranscriptRow(row, "transcripts");
+}
+// One path for the Transcripts page and Home, so the count (number only, no title) is bumped once per open.
+function openTranscriptRow(row, returnTo) {
   if (!row.md_exists) {
     transcriptsNotice(row.open_path ? "That markdown file is missing — it was moved or deleted." : "Not converted yet — try again in a moment.");
     return;
   }
   transcriptsScroll = transcriptsView.scrollTop;
-  openInViewer(row.open_path, "transcripts");
+  invoke("audit_count", { field: "hub_transcripts_opened" }).catch(() => {}); // quiet: usage counter, a failed count changes nothing for the user
+  openInViewer(row.open_path, returnTo);
 }
 
 const onTranscriptRow = (e) => (e.target.closest("button, input, select, label") ? null : e.target.closest(".transcript-row"));
@@ -998,7 +1015,7 @@ async function openInViewer(path, returnTo = "search", opts = {}) {
   if (!opts.keepHistory) viewerHistory = [];
   // A record opened from Subscribers renders through subscriber_record (strips raw data) and is read-only:
   // the sync overwrites edits.
-  const subId = returnTo === "subscribers" ? opts.subscriberId ?? path?.match(/[\\/]subscribers[\\/][^\\/]* - (\d+)\.md$/)?.[1] : undefined;
+  const subId = opts.subscriberId ?? (returnTo === "subscribers" ? path?.match(/[\\/]subscribers[\\/][^\\/]* - (\d+)\.md$/)?.[1] : undefined);
   let doc;
   try {
     doc = subId ? await invoke("subscriber_record", { id: subId }) : await invoke("render_markdown", { path });
@@ -1503,10 +1520,7 @@ mapSearchEl.addEventListener("keydown", (e) => {
 });
 
 // --- Link health tab: dead [[wikilinks]] and orphan pages, with a scoped "Fix with Claude" per row. ---
-const mapTabGraph = document.querySelector("#map-tab-graph");
-const mapTabHealth = document.querySelector("#map-tab-health");
 const mapHealthEl = document.querySelector("#map-health");
-const healthCountEl = document.querySelector("#health-count");
 const mapCanvasWrap = mapCanvas.parentElement;
 const mapCaptionEl = document.querySelector("#map-caption");
 
@@ -1514,8 +1528,7 @@ let mapTab = "graph"; // kept so Back from the viewer returns to the tab you lef
 function showMapTab(tab) {
   mapTab = tab;
   const health = tab === "health";
-  mapTabGraph.classList.toggle("on", !health);
-  mapTabHealth.classList.toggle("on", health);
+  markWikiTab(health ? "health" : "map");
   mapCanvasWrap.classList.toggle("hidden", health);
   mapCaptionEl.classList.toggle("hidden", health);
   mapStatsEl.classList.toggle("hidden", health);
@@ -1542,8 +1555,7 @@ function healthRow({ title, path, bodyHtml, writable, prompt, suggestPrompt }) {
 async function renderLinkHealth() {
   const h = await invoke("get_link_health");
   const total = h.broken.reduce((n, b) => n + b.targets.length, 0) + h.orphans.length;
-  healthCountEl.textContent = total;
-  healthCountEl.classList.toggle("hidden", total === 0);
+  setHealthCount(total);
   mapHealthEl.innerHTML = "";
   const section = (text) => {
     const d = document.createElement("div");
@@ -1587,12 +1599,40 @@ async function renderLinkHealth() {
   }
 }
 
-mapTabGraph.addEventListener("click", () => showMapTab("graph"));
-mapTabHealth.addEventListener("click", () => showMapTab("health"));
+// Search | Map | Link health: one strip per section (same markup), driven from here.
+function markWikiTab(active) {
+  for (const b of document.querySelectorAll(".wiki-tabs .pl-tab")) {
+    const on = b.dataset.wtab === active;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on);
+  }
+}
+function setHealthCount(total) {
+  for (const el of document.querySelectorAll(".wiki-health-count")) {
+    el.textContent = total;
+    el.classList.toggle("hidden", total === 0);
+  }
+}
+// The count must show on the Search tab too, so refresh it whenever either section opens.
+function refreshHealthCount() {
+  invoke("get_link_health")
+    .then((h) => setHealthCount(h.broken.reduce((n, b) => n + b.targets.length, 0) + h.orphans.length))
+    .catch(() => {});
+}
+document.querySelector(".app").addEventListener("click", (e) => {
+  const b = e.target.closest(".wiki-tabs .pl-tab");
+  if (!b) return;
+  if (b.dataset.wtab === "search") showSearchView();
+  else {
+    mapTab = b.dataset.wtab === "health" ? "health" : "graph";
+    showMapView();
+  }
+});
 
 async function showMapView() {
   showView("map");
   showMapTab(mapTab);
+  refreshHealthCount();
   const graphData = await invoke("get_vault_graph");
   rebuildMapSim(graphData);
   if (!mapState.running) {
@@ -1809,7 +1849,7 @@ function renderRecent(q) {
   const items = allPacks && skillsMode === "packs" && !q ? recentSkills(allPacks) : [];
   skillsRecent.classList.toggle("hidden", !items.length);
   skillsRecent.innerHTML = items.length
-    ? `<h3>Recently added</h3><ul class="skills-list">${items.map(({ pack: p, skill: s }) => `<li class="skill-row"><div class="skill-row-head"><span class="skill-name">${escapeHtml(s.name)}</span> <span class="pack-pill ${packPill(p).cls}">${escapeHtml(p.label)}${p.state === "on" || p.core ? "" : ` · ${packPill(p).text}`}</span><span class="muted">${escapeHtml(s.added)}</span><span class="skill-actions">${packInstallable(p) ? "" : `<button class="skill-suggest-btn" data-sug-plugin="${escapeHtml(p.plugin)}" data-sug-name="${escapeHtml(s.name)}" title="Opens Claude Code to suggest a change to this skill">Suggest update</button>`}${p.state === "on" ? `<button class="skill-run-btn" data-skill="${escapeHtml(s.name)}">Run</button>` : ""}${packInstallable(p) ? `<button class="skill-seepack-btn" data-seepack="${escapeHtml(p.plugin)}" title="Opens the pack so you can read about it and choose to install">See pack</button>` : ""}</span></div><div class="skill-desc">${escapeHtml(s.description)}</div></li>`).join("")}</ul>`
+    ? `<h3>Recently added</h3><ul class="skills-list">${items.map(({ pack: p, skill: s }) => `<li class="skill-row"><div class="skill-row-head"><span class="skill-name">${escapeHtml(s.name)}</span> <span class="pack-pill ${packPill(p).cls}">${escapeHtml(p.label)}${p.state === "on" || p.core ? "" : ` · ${packPill(p).text}`}</span><span class="muted">${escapeHtml(formatUpdated(s.added))}</span><span class="skill-actions">${packInstallable(p) ? "" : `<button class="skill-suggest-btn" data-sug-plugin="${escapeHtml(p.plugin)}" data-sug-name="${escapeHtml(s.name)}" title="Opens Claude Code to suggest a change to this skill">Suggest update</button>`}${p.state === "on" ? `<button class="skill-run-btn" data-skill="${escapeHtml(s.name)}">Run</button>` : ""}${packInstallable(p) ? `<button class="skill-seepack-btn" data-seepack="${escapeHtml(p.plugin)}" title="Opens the pack so you can read about it and choose to install">See pack</button>` : ""}</span></div><div class="skill-desc">${escapeHtml(s.description)}</div></li>`).join("")}</ul>`
     : "";
 }
 skillsRecent.addEventListener("click", (e) => skillBtnClick(e));
@@ -1938,7 +1978,10 @@ function trackRefresh(job) {
   });
 }
 
+let indexNeedsAttention = false;
 function renderStatus(status) {
+  indexNeedsAttention = status.state === "indexing" || status.state === "error";
+  syncHeader();
   if (status.state === "indexing") {
     statusEl.textContent = "Indexing…";
   } else if (status.state === "error") {
@@ -2163,13 +2206,21 @@ const inboxCountNum = document.querySelector("#inbox-count-num");
 const sharedRawBadge = document.querySelector("#shared-raw-badge");
 const sharedRawCountNum = document.querySelector("#shared-raw-count-num");
 
+const homeCounts = { inbox: null, raw: null }; // Home's Start here cards read these
+function setHomeCount(key, count) {
+  homeCounts[key] = count;
+  document.dispatchEvent(new Event("counts-changed"));
+}
+
 function renderRawCount(count) {
+  setHomeCount("raw", count);
   rawBadge.classList.toggle("hidden", count === null || count === undefined);
   rawBadge.classList.toggle("count-alert", Boolean(count));
   if (count != null) rawCountNum.textContent = count;
 }
 
 function renderInboxCount(count) {
+  setHomeCount("inbox", count);
   inboxBadge.classList.toggle("hidden", count === null || count === undefined);
   inboxBadge.classList.toggle("count-alert", Boolean(count));
   if (count != null) inboxCountNum.textContent = count;
@@ -2211,11 +2262,12 @@ document.addEventListener("click", () => toggleMenu(false)); // item clicks bubb
 navMenu.addEventListener("keydown", (e) => {
   if (e.key === "Enter" || e.key === " ") e.target.click();
 });
+document.querySelector("#home-btn").addEventListener("click", showHomeView);
 document.querySelector("#search-btn").addEventListener("click", showSearchView);
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") toggleMenu(false);
   if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !hasVault) return;
-  const views = { search: showSearchView, transcripts: showTranscriptsView, skills: showSkillsView, map: showMapView, onedrive: showOneDriveView, doctor: showDoctorView, pipeline: showPipelineView, subscribers: showSubscribersView, todos: showTodosView, settings: showSettingsView };
+  const views = { home: showHomeView, search: showSearchView, transcripts: showTranscriptsView, skills: showSkillsView, onedrive: showOneDriveView, doctor: showDoctorView, pipeline: showPipelineView, subscribers: showSubscribersView, todos: showTodosView, settings: showSettingsView };
   const go = views[NAV_KEYS[e.key]];
   if (!go) return;
   e.preventDefault();
@@ -2224,6 +2276,17 @@ document.addEventListener("keydown", (e) => {
 
 const skillsBadge = document.querySelector("#skills-badge");
 let pluginDrift = [];
+
+// Home's "See all": open the source's own page with the query already typed in.
+async function seeAllOn(key, q) {
+  const fill = (sel) => { const el = document.querySelector(sel); if (el) { el.value = q; el.dispatchEvent(new Event("input", { bubbles: true })); } };
+  if (key === "wikis") { showSearchView(); searchInput.value = q; runSearch(); }
+  else if (key === "skills") { await showSkillsView(); fill("#skills-search"); }
+  else if (key === "todos") { await showTodosView(); fill("#td-q"); }
+  else if (key === "transcripts") { await showTranscriptsView(); fill("#transcripts-search"); }
+  else if (key === "subscribers") { await showSubscribersView(); fill("#sub-q"); }
+  else if (key === "intel") showPipelineView();
+}
 
 // Always visible, always opens the Skills view — icon/tooltip and the
 // Skills-page banner are the only things that change with drift state.
@@ -2264,11 +2327,9 @@ document.querySelector("#update-banner-btn").addEventListener("click", () => {
 
 // --- Auto-update (checks on launch, install is user-initiated) ---
 
-const appUpdateBanner = document.querySelector("#app-update-banner");
-const appUpdateBtn = document.querySelector("#app-update-btn");
 const settingsUpdateBtn = document.querySelector("#settings-update-btn");
-const updateBtns = [appUpdateBtn, settingsUpdateBtn]; // Search banner + Settings Version row
-const appUpdateText = document.querySelector("#app-update-banner .update-banner-text");
+const updateBtns = () => document.querySelectorAll(".update-now"); // Settings Version row + Home's Start here button
+let installing = false;
 let pendingUpdate = null;
 
 // `manual` is the Settings button: it reports the outcome; background checks stay quiet.
@@ -2282,27 +2343,28 @@ async function checkForAppUpdate({ manual = false } = {}) {
     return;
   }
   if (pendingUpdate) {
-    appUpdateText.textContent = `⬇ Second Brain Hub ${pendingUpdate.version} is available.${pendingUpdate.body ? ` ${pendingUpdate.body}` : ""}`;
-    appUpdateBanner.classList.remove("hidden");
     settingsUpdateBtn.classList.remove("hidden");
+    document.dispatchEvent(new Event("update-changed"));
     if (manual) toast(`Version ${pendingUpdate.version} is available — use "Update & Restart".`);
   } else if (manual) toast("You're on the latest version.");
 }
 document.querySelector("#check-update-btn").addEventListener("click", () => checkForAppUpdate({ manual: true }));
 
 async function installUpdate() {
-  if (!pendingUpdate || appUpdateBtn.disabled) return;
-  const setBtns = (disabled, text) => updateBtns.forEach((b) => { b.disabled = disabled; b.textContent = text; });
+  if (!pendingUpdate || installing) return;
+  installing = true;
+  const setBtns = (disabled, text) => updateBtns().forEach((b) => { b.disabled = disabled; b.textContent = text; });
   setBtns(true, "Installing…");
   try {
     await pendingUpdate.downloadAndInstall();
     await relaunch();
   } catch (e) {
+    installing = false;
     setBtns(false, "Update & Restart");
     notifyError(`Couldn't install the update:\n${e}`);
   }
 }
-updateBtns.forEach((b) => b.addEventListener("click", installUpdate));
+settingsUpdateBtn.addEventListener("click", installUpdate);
 
 // No `folder=` param, deliberately — Claude Desktop treats a link-supplied
 // folder as untrusted and re-prompts "Trust this workspace?" every time.
@@ -2349,19 +2411,36 @@ document.querySelector("#new-session-btn").addEventListener("click", () => {
 window.addEventListener("DOMContentLoaded", async () => {
   const config = await invoke("get_config");
   hasVault = Boolean(config.vault_path);
-  if (config.vault_path) {
-    showSearchView();
-  } else {
-    showSettingsView();
-  }
+  if (!config.vault_path) showSettingsView();
 
   checkForAppUpdate();
   // Long-running sessions (the app sits in the tray) would otherwise only see an update after a restart.
   setInterval(() => checkForAppUpdate(), 60 * 60 * 1000);
   checkPluginDrift();
   initOneDrive({ invoke, listen, toast, showView, syncMenuDot, getVersion });
-  initDoctor({ invoke, toast, showView, syncMenuDot, openClaude: launchClaudeCommand, getVersion });
+  initDoctor({ invoke, toast, showView, syncMenuDot, openClaude: launchClaudeCommand, getVersion, openLinkHealth: () => { mapTab = "health"; showMapView(); } });
   document.querySelector("#pipeline-badge").addEventListener("click", showPipelineView);
+  initHome({
+    invoke,
+    countSearch,
+    openWiki: (r) => openInViewer(r.path, "home", { section: r.section }),
+    skillMatches: async (q) => { if (!allSkills.length) allSkills = await invoke("get_skills"); return scoreSkills(q); },
+    openSkill: (name) => seeAllOn("skills", name),
+    openTodos: (q) => seeAllOn("todos", q),
+    openTranscript: (row) => openTranscriptRow(row, "home"),
+    openRecord: (id) => openInViewer(null, "home", { subscriberId: id }),
+    pipeline: () => (plData ? Promise.resolve(plData) : invoke("get_pipeline")),
+    openIntel: (path) => openIntel(path, "home"),
+    seeAll: seeAllOn,
+    showReleases: () => showView("releases"),
+    showHome: () => showHomeView(),
+    getVersion,
+    counts: () => homeCounts,
+    launch: launchClaudeCommand,
+    pendingUpdate: () => pendingUpdate,
+    installUpdate,
+  });
+  if (config.vault_path) showHomeView();
   initSubscribers({ invoke, showView, toggleMenu, notifyError, openSettings: showSettingsView, openRecord: (id) => openInViewer(null, "subscribers", { subscriberId: id }) });
   document.querySelector("#subscribers-btn").addEventListener("click", showSubscribersView);
   initTodos({ invoke, showView, toggleMenu, toast, notifyError, confirm: confirmDialog, openClaude: launchClaudeCommand });
@@ -2413,8 +2492,6 @@ window.addEventListener("DOMContentLoaded", async () => {
   listen("transcripts-updated", () => {
     if (!transcriptsView.classList.contains("hidden")) loadTranscripts();
   });
-
-  document.querySelector("#map-btn").addEventListener("click", showMapView);
 
   document.querySelector("#export-logs-btn").addEventListener("click", async () => {
     const dir = await invoke("log_dir_path");
@@ -2484,6 +2561,7 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (viewerReturnTo === "subscribers") backToSubscribers();
     else if (viewerReturnTo === "pipeline") showPipelineView();
     else if (viewerReturnTo === "map") showMapView();
+    else if (viewerReturnTo === "home") showHomeView(true);
     else if (viewerReturnTo === "transcripts") {
       // List DOM is untouched while the viewer is up, so selection/filters survive; only scroll resets.
       showView("transcripts");
@@ -2857,9 +2935,9 @@ async function setVocMarker(key, kind, value) {
 }
 
 // Opening a report, PMD or battlecard from Market Intel counts for the time-savings dashboard (weekly total only, no names).
-function openIntel(path) {
+function openIntel(path, returnTo = "pipeline") {
   invoke("audit_count", { field: "hub_intel_opened" }).catch(() => {}); // quiet: usage counter, a failed count changes nothing for the user
-  return openInViewer(path, "pipeline");
+  return openInViewer(path, returnTo);
 }
 pipelineView.addEventListener("keydown", (e) => {
   const r = e.target.closest?.('[role="button"][data-open],[role="button"][data-popen]');

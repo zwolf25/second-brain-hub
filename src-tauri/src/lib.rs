@@ -324,7 +324,7 @@ fn sync_usage(app: &AppHandle) {
 /// Frontend usage counter. Counts only; the field is whitelisted so the UI cannot write arbitrary keys.
 #[tauri::command]
 fn audit_count(app: AppHandle, field: String) {
-    if matches!(field.as_str(), "hub_searches" | "hub_wikis_opened" | "hub_intel_opened" | "hub_subscribers_opened" | "hub_todos_added" | "hub_todos_done" | "hub_proofvoc_claimed" | "hub_proofvoc_started") {
+    if matches!(field.as_str(), "hub_searches" | "hub_wikis_opened" | "hub_transcripts_opened" | "hub_intel_opened" | "hub_subscribers_opened" | "hub_todos_added" | "hub_todos_done" | "hub_proofvoc_claimed" | "hub_proofvoc_started") {
         audit::bump(&app.state::<Arc<AppState>>().transcripts_dir, &field, 1);
     }
 }

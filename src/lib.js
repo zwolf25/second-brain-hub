@@ -53,6 +53,45 @@ export function doctorSummary(report) {
   return { count: todo.length, worst: report?.worst ?? "ok", first: first ? `${first.title}. ${first.steps[0] ?? ""}`.trim() : "" };
 }
 
+// Home "Start here" list, most urgent first. Inbox/raw cards repeat the header badges (shared-raw stays header-only).
+export function homeAttention({ onedrive, update, doctor, reminders, inbox, raw } = {}) {
+  const out = [];
+  if (onedrive?.banner && !onedrive.snoozed) out.push({ id: "onedrive", sev: "red", text: onedrive.banner, btn: "See what to do", later: true });
+  if (update) out.push({ id: "update", sev: "blue", text: `Second Brain Hub ${update.version} is available. See What's new below for the notes.`, btn: "Update & Restart" });
+  if (doctor?.count) out.push({ id: "doctor", sev: doctor.worst === "red" ? "red" : "yellow", text: `${doctor.count} ${doctor.count === 1 ? "thing" : "things"} to fix. Start here: ${doctor.first}`, btn: "Open Doctor" });
+  if (reminders > 0) out.push({ id: "reminders", sev: "blue", text: `${reminders} ${reminders === 1 ? "reminder has" : "reminders have"} gone off.`, btn: "Open Todos" });
+  if (inbox > 0) out.push({ id: "inbox", sev: "blue", text: `${inbox} ${inbox === 1 ? "item" : "items"} in your inbox.`, btn: "Review inbox" });
+  if (raw > 0) out.push({ id: "raw", sev: "blue", text: `${raw} raw ${raw === 1 ? "note" : "notes"} waiting to go into the wikis.`, btn: "Run /wiki-builder" });
+  return out;
+}
+
+// Home "Setup health" card. summary = doctorSummary() or null while Doctor has not run; cleanupAge = get_cleanup_age:
+// null = no raw folder (line hidden), {age: null} = no run recorded, number = days since the last /wiki-cleanup (due at 28+).
+export const CLEANUP_DUE_DAYS = 28;
+export function homeHealth(summary, cleanupAge) {
+  const lines = [];
+  let sev = "green";
+  if (!summary) { lines.push("Checking your setup…"); sev = "blue"; }
+  else if (summary.count) { lines.push(`${summary.count} ${summary.count === 1 ? "thing" : "things"} to fix in Doctor.`); sev = summary.worst === "red" ? "red" : "yellow"; }
+  else lines.push("Everything Doctor checks looks healthy.");
+  if (cleanupAge !== null && cleanupAge !== undefined) {
+    const age = cleanupAge.age;
+    if (age == null) { lines.push("No wiki cleanup run is recorded."); if (sev === "green") sev = "yellow"; }
+    else {
+      lines.push(`Wiki cleanup last ran ${age <= 0 ? "today" : age === 1 ? "1 day ago" : `${age} days ago`}${age >= CLEANUP_DUE_DAYS ? ", so it is due" : ""}.`);
+      if (age >= CLEANUP_DUE_DAYS && sev === "green") sev = "yellow";
+    }
+  }
+  return { sev, lines };
+}
+
+// Past releases: the installed version and older, newest first (a bundled list can hold a newer entry after a manual downgrade).
+const verKey = (v) => String(v).split(".").map(Number);
+export function releasesFor(rows, installed) {
+  const cmp = (a, b) => { const x = verKey(a), y = verKey(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+  return (rows ?? []).filter((r) => cmp(r.version, installed) <= 0).sort((a, b) => cmp(b.version, a.version));
+}
+
 export function doctorDetails(report, version = "") {
   if (!report) return "Doctor not run yet.";
   const lines = [`Second Brain Hub ${version} doctor (${report.platform}), ${new Date(report.checked_at * 1000).toISOString()}`];
@@ -225,7 +264,7 @@ export function updateErrorText(e) {
 }
 
 // ⌘/Ctrl + key -> page. The `<kbd>` hints in index.html must list exactly these keys, numbered in menu order (lib.test.js checks it).
-export const NAV_KEYS = { 1: "search", 2: "map", 3: "skills", 4: "subscribers", 5: "transcripts", 6: "pipeline", 7: "todos", 8: "doctor", ",": "settings" };
+export const NAV_KEYS = { 1: "home", 2: "search", 3: "skills", 4: "subscribers", 5: "transcripts", 6: "pipeline", 7: "todos", 8: "doctor", ",": "settings" };
 
 // Number on the Market Intel menu row: items waiting in queues plus stale outputs.
 // Market Intel status line. `note` is the last manual Refresh: "checking", "failed", "owner" (not this machine) or "".
@@ -483,6 +522,22 @@ export const subMoney = (v) => (v == null ? "—" : v >= 1e9 ? `$${(v / 1e9).toF
 // --- Todos page: pure helpers over the rows from `todos_list` (the aiwork schema). ---
 export const TODO_TABS = [["open", "New"], ["in_progress", "In Progress"], ["blocked", "On-Hold"], ["done", "Done (14d)"]];
 /** Primary button per status: label and the status it moves to. */
+/** The Todos page's name for a stored status: "open" is shown as "New", "blocked" as "On-Hold". */
+export const todoStatusLabel = (status) => TODO_TABS.find(([k]) => k === status)?.[1] ?? status;
+/** Home Your work card: gone-off reminders first (any status), then in progress, then new; 3 rows. The header counts every live status. */
+export function todoHome(tasks, now = Date.now()) {
+  const n = (f) => tasks.filter(f).length;
+  const fired = tasks.filter((t) => todoFired(t, now));
+  const rest = (s) => tasks.filter((t) => t.status === s && !todoFired(t, now));
+  const parts = [[fired.length, fired.length === 1 ? "reminder" : "reminders"], [n((t) => t.status === "in_progress"), "in progress"], [n((t) => t.status === "open"), "new"], [n((t) => t.status === "blocked"), "on hold"]];
+  const count = parts.filter(([c]) => c).map(([c, l]) => `${c} ${l}`).join(", ");
+  return { count: count || "nothing active", fired: fired.length, rows: [...fired, ...rest("in_progress"), ...rest("open")].slice(0, 3) };
+}
+/** Milliseconds until the next not-yet-fired reminder on an unfinished todo, or null. Capped below the setTimeout limit (about 24.8 days). */
+export function nextReminderMs(tasks, now = Date.now()) {
+  const due = tasks.filter((t) => t.remind_at && t.status !== "done" && Date.parse(t.remind_at) > now).map((t) => Date.parse(t.remind_at) - now);
+  return due.length ? Math.min(...due, 2 ** 31 - 1) : null;
+}
 export const TODO_NEXT = { open: ["Start", "in_progress"], in_progress: ["Complete", "done"], blocked: ["Resume", "in_progress"], done: ["Reopen", "open"] };
 export const TODO_PAGE = 8;
 
@@ -612,3 +667,31 @@ export function suggestNewPrompt(query, close = []) {
 
 /** Words for a status dot, so a check row says its state in text and not by color alone. States: g, y, r; anything else ("x") was not checked. */
 export const checkStateWord = (state) => ({ g: "OK", y: "Warning", r: "Problem" })[state] ?? "Not checked";
+
+// --- Home search: groups per source, best title match first.
+/** Group order when two groups tie, and the order they appear in the footer. */
+export const HOME_ORDER = ["wikis", "skills", "todos", "transcripts", "subscribers", "intel"];
+export const HOME_CAP = 3; // rows shown per group before "See all"
+
+/** How well a title matches: exact 3, starts with 2, contains 1, anything else (a body-only hit) 0. */
+export function homeTier(title, query) {
+  const t = (title ?? "").trim().toLowerCase(), q = (query ?? "").trim().toLowerCase();
+  if (!q || !t) return 0;
+  return t === q ? 3 : t.startsWith(q) ? 2 : t.includes(q) ? 1 : 0;
+}
+
+/**
+ * Orders the groups that have rows: best title tier first, ties by HOME_ORDER. `frozen` (an array of keys) keeps that
+ * order and appends any new group at the end. Returns [{ ...group, tier, best }]; `best` marks the top group when it has a title hit.
+ */
+export function homeRank(groups, query, frozen = null) {
+  const have = groups.filter((g) => g.rows?.length).map((g) => ({ ...g, tier: Math.max(...g.rows.map((r) => homeTier(r.title, query))), best: false }));
+  const pos = (g) => HOME_ORDER.indexOf(g.key);
+  if (frozen) {
+    const at = (g) => (frozen.includes(g.key) ? frozen.indexOf(g.key) : frozen.length + pos(g));
+    return have.sort((a, b) => at(a) - at(b));
+  }
+  have.sort((a, b) => b.tier - a.tier || pos(a) - pos(b));
+  if (have[0]?.tier > 0) have[0].best = true;
+  return have;
+}

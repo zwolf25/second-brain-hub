@@ -6,10 +6,15 @@ let invoke, listen, toast, showView, syncMenuDot, getVersion;
 // --- OneDrive health (Rust onedrive.rs probes every 5 min and on Refresh) ---
 
 export const onedriveWorst = () => onedriveSummary(onedriveStatus).worst;
+// Home "Start here" reads this; the red banner text honors the 24 h "Later" snooze.
+export const onedriveAttention = () => ({ banner: onedriveSummary(onedriveStatus).banner, snoozed: Number(localStorage.getItem(ODSNOOZE) || 0) > Date.now() });
+export function snoozeOneDrive() {
+  localStorage.setItem(ODSNOOZE, String(Date.now() + 864e5));
+  document.dispatchEvent(new Event("onedrive-changed"));
+}
 export const onedriveLine = () => onedriveSummary(onedriveStatus).setting;
 let onedriveStatus = null;
 const onedrivePill = document.querySelector("#onedrive-pill");
-const onedriveBanner = document.querySelector("#onedrive-banner");
 const ODSNOOZE = "onedriveSnoozeUntil";
 let restarting = false;
 let lastRestart = ""; // pasted into "Copy details" so a failed restart can be reported
@@ -24,9 +29,6 @@ export function renderOneDrive(status) {
   onedrivePill.classList.toggle("count-alert", sum.worst === "yellow");
   document.querySelector("#onedrive-pill-text").textContent = sum.pill;
   document.dispatchEvent(new Event("onedrive-changed")); // the Doctor nav tag counts a OneDrive problem
-  const snoozed = Number(localStorage.getItem(ODSNOOZE) || 0) > Date.now();
-  onedriveBanner.classList.toggle("hidden", !(sum.banner && !snoozed));
-  document.querySelector("#onedrive-banner-text").textContent = sum.banner;
   document.querySelector("#onedrive-setting-value").textContent = sum.setting;
   syncMenuDot();
   if (status) renderOneDrivePage(status);
@@ -153,12 +155,7 @@ export function initOneDrive(deps) {
   invoke("refresh_onedrive_status").then(renderOneDrive).catch(() => {}); // quiet: the page keeps its last state and the next onedrive-status event redraws it
   document.querySelector("#onedrive-back").addEventListener("click", () => document.querySelector("#doctor-badge").click());
   onedrivePill.addEventListener("click", showOneDriveView);
-  document.querySelector("#onedrive-banner-btn").addEventListener("click", showOneDriveView);
   document.querySelector("#onedrive-setting-btn").addEventListener("click", showOneDriveView);
-  document.querySelector("#onedrive-banner-snooze-btn").addEventListener("click", () => {
-    localStorage.setItem(ODSNOOZE, String(Date.now() + 864e5));
-    onedriveBanner.classList.add("hidden");
-  });
   document.querySelector("#od-stubs-scan").addEventListener("click", scanStubs);
   stubsClean.addEventListener("click", cleanStubs);
   stubsRestart.addEventListener("click", async (e) => {

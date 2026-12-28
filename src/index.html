@@ -14,7 +14,7 @@
            Icons: Lucide (ISC), inline so they follow the text color in light/dark. -->
       <header id="app-header" class="topbar app-header hidden">
         <button id="menu-btn" class="topbar-btn icon-btn tip-left" aria-label="Menu" aria-haspopup="true" aria-expanded="false" title="Menu" data-tooltip="Menu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg><span id="menu-dot" class="menu-dot hidden"></span></button>
-        <span id="page-title" class="page-title">Search</span>
+        <span id="page-title" class="page-title">Second Brain Hub</span>
         <span id="status" class="status"></span>
         <span class="grow"></span>
         <button id="onedrive-pill" class="topbar-btn hidden" title="OneDrive needs attention. Click for details." data-tooltip="OneDrive needs attention. Click for details."><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span id="onedrive-pill-text"></span></button>
@@ -27,8 +27,8 @@
         <button id="reindex-btn" class="topbar-btn icon-btn" aria-label="Refresh" title="Refresh — re-index now" data-tooltip="Refresh — re-index now"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></button>
       </header>
       <nav id="nav-menu" class="nav-menu hidden" aria-label="Pages">
-        <a id="search-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Search<kbd>⌘1</kbd></a>
-        <a id="map-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></svg>Neural Map<kbd>⌘2</kbd></a>
+        <a id="home-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Home<kbd>⌘1</kbd></a>
+        <a id="search-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Wikis<kbd>⌘2</kbd></a>
         <a id="skills-badge" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/></svg>Skills<span class="nav-tag hidden"></span><kbd>⌘3</kbd></a>
         <a id="subscribers-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Subscribers<kbd>⌘4</kbd></a>
         <a id="transcripts-btn" role="button" tabindex="0"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>Transcripts<kbd>⌘5</kbd></a>
@@ -160,7 +160,7 @@
             </div>
             <div class="setting-row-actions">
               <button id="check-update-btn" class="topbar-btn">Check for updates</button>
-              <button id="settings-update-btn" class="topbar-btn hidden">Update &amp; Restart</button>
+              <button id="settings-update-btn" class="update-now topbar-btn hidden">Update &amp; Restart</button>
             </div>
           </li>
         </ul>
@@ -170,17 +170,37 @@
       <div id="toast" class="toast hidden" role="status" aria-live="polite" title="Click to dismiss"></div>
 
       <!-- Main search view -->
+      <!-- Home: placeholder until build step 3 (src/home.js) fills it in. -->
+      <section id="home-view" class="sb-page hidden">
+        <h2 class="home-h">Search everything</h2>
+        <input id="home-search" type="search" placeholder="Search wikis, skills, todos, transcripts and more…" autocomplete="off" spellcheck="false" />
+        <div id="home-results" class="home-results hidden" aria-live="polite"></div>
+        <div id="home-body">
+          <h2 class="home-h home-h2">Start here</h2>
+          <div id="home-start"></div>
+          <h2 class="home-h home-h2">What's new</h2>
+          <div id="home-release"></div>
+          <div id="home-wikis" class="home-feed"></div>
+          <div id="home-skills" class="home-feed"></div>
+          <h2 class="home-h home-h2 hidden" id="home-work-h">Your work</h2>
+          <div id="home-work" class="home-feed"></div>
+          <h2 class="home-h home-h2">Health</h2>
+          <div id="home-health"></div>
+          <h2 class="home-h home-h2">Suggest</h2>
+          <div id="home-suggest"><div class="od-card od-blue home-att"><div class="home-att-t">Something missing or not working? Tell the Second Brain team what to improve.</div><div class="home-att-b"><button type="button" class="topbar-btn" data-suggest>Suggest an improvement</button></div></div></div>
+        </div>
+      </section>
+      <section id="releases-view" class="sb-page hidden">
+        <a id="releases-back" class="od-back" role="button" tabindex="0">‹ Home</a>
+        <p class="muted">Your installed version and older. Newer notes show in the update list when an update is available.</p>
+        <div id="releases-list"></div>
+      </section>
       <section id="search-view" class="search-view hidden">
-        <div id="onedrive-banner" class="update-banner update-banner-red hidden">
-          <span class="update-banner-text">☁ <span id="onedrive-banner-text"></span></span>
-          <button id="onedrive-banner-btn" class="topbar-btn">See what to do</button><button id="onedrive-banner-snooze-btn" class="topbar-btn" title="Hide this for a day">Later</button>
+        <div class="pl-tabs wiki-tabs" role="tablist" aria-label="Wikis">
+          <button class="pl-tab" role="tab" data-wtab="search">Search</button><button class="pl-tab" role="tab" data-wtab="map">Map</button><button class="pl-tab" role="tab" data-wtab="health">Link health <i class="wiki-health-count hidden"></i></button>
         </div>
 
         <div id="search-panel" class="panel">
-          <div id="app-update-banner" class="update-banner hidden">
-            <span class="update-banner-text">⬇ A new version of Second Brain Hub is available.</span>
-            <button id="app-update-btn" class="topbar-btn">Update &amp; Restart</button>
-          </div>
           <div class="search-row">
             <div class="search-inputs">
               <input id="search-input" type="search" placeholder="Search the wiki (typo-tolerant, try a few keywords)…" autofocus />
@@ -244,10 +264,10 @@
            cross-references, sized by word count. Design-reviewed as a
            standalone preview against real vault data before this view was built. -->
       <section id="map-view" class="map-view hidden">
+        <div class="pl-tabs wiki-tabs" role="tablist" aria-label="Wikis">
+          <button class="pl-tab" role="tab" data-wtab="search">Search</button><button class="pl-tab" role="tab" data-wtab="map">Map</button><button class="pl-tab" role="tab" data-wtab="health">Link health <i class="wiki-health-count hidden"></i></button>
+        </div>
         <header class="topbar">
-          <span class="seg">
-            <button id="map-tab-graph" class="topbar-btn on">Graph</button><button id="map-tab-health" class="topbar-btn">Link health <span id="health-count" class="badge-new hidden"></span></button>
-          </span>
           <input id="map-search" type="search" placeholder="Search the map: non-matching wikis turn grey" autocomplete="off" spellcheck="false" />
           <span id="map-stats" class="map-stats"></span>
         </header>
@@ -417,6 +437,7 @@
           <div id="doctor-banner"></div>
           <div id="doctor-cards"></div>
           <div id="doctor-onedrive" class="od-card od-green doctor-od"></div>
+          <div id="doctor-links" class="od-card od-blue doctor-od hidden"></div>
           <details id="doctor-passed" class="od-card od-green"><summary></summary><ul id="doctor-checks" class="od-checks"></ul></details>
           <p class="muted">These need Claude: path-reference checks, CLAUDE.md quality, conflict-copy resolution. The Hub shares its version and your Doctor status (no file names or contents) with the Second Brain owner so they can help. Turn off in Settings.</p>
         </div>

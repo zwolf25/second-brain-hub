@@ -46,6 +46,16 @@ def write_version(root, rel, new):
     p.write_text(s, encoding="utf-8")
 
 
+def add_release(root, version, today=None):
+    """Prepend {version, date, notes} to src/releases.json (the Hub's Past releases list); replaces the same version, keeps 10."""
+    import datetime
+    f = Path(root) / "src/releases.json"
+    rows = json.loads(f.read_text(encoding="utf-8")) if f.exists() else []
+    notes = (Path(root) / "RELEASE_NOTES.md").read_text(encoding="utf-8").strip()
+    rows = [{"version": version, "date": today or datetime.date.today().isoformat(), "notes": notes}] + [r for r in rows if r["version"] != version]
+    f.write_text(json.dumps(rows[:10], indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
 def report(root, bump=None, write=False):
     root = Path(root)
     porcelain = [l for l in git("status", "--porcelain", root=root).splitlines() if l.strip()]
@@ -69,7 +79,8 @@ def report(root, bump=None, write=False):
         if write:
             for rel in VFILES:
                 write_version(root, rel, new)
-            out["wrote"] = list(VFILES)
+            add_release(root, new)
+            out["wrote"] = list(VFILES) + ["src/releases.json"]
     return out
 
 
@@ -82,10 +93,15 @@ def selftest():
         (Path(d) / "src-tauri/tauri.conf.json").write_text('{\n  "version": "0.1.0",\n  "x": {"version": "9.9.9"}\n}\n')
         (Path(d) / "package.json").write_text('{\n  "version": "0.1.0"\n}\n')
         (Path(d) / "CHANGELOG.md").write_text("# Log\n## 0.1.1\n- x\n")
+        (Path(d) / "RELEASE_NOTES.md").write_text("Notes one.\n")
         r = report(d, "patch")
         assert r["versions_match"] and r["next_version"] == "0.1.1" and r["changelog_has_next"] and not r["nothing_to_release"]
         r = report(d, "patch", write=True)
         assert read_version(d, VFILES[0]) == read_version(d, VFILES[1]) == "0.1.1"
+        rel = json.loads((Path(d) / "src/releases.json").read_text())
+        assert rel[0]["version"] == "0.1.1" and rel[0]["notes"] == "Notes one."
+        add_release(d, "0.1.1")
+        assert len(json.loads((Path(d) / "src/releases.json").read_text())) == 1, "same version replaces, not duplicates"
         assert '"9.9.9"' in (Path(d) / VFILES[0]).read_text(), "only the first version field may change"
     print("release_prep selftest ok")
 

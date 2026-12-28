@@ -32,6 +32,8 @@ test("build.yml turns off tauri-action's own latest.json with the v1 input name"
 // not checked); upgrade to a real parser if a bug slips past it.
 const REVIEWED_BARE = new Set([
   "doctor.js::cls", "doctor.js::sum.count", "doctor.js::sum.worst",
+  // home.js: g.key and LABEL[] are fixed constants; skel and none are fragments built here (the query goes through escapeHtml).
+  "home.js::LABEL[g.key]", "home.js::g.key", "home.js::none", "home.js::skel", "home.js::a.sev", "home.js::a.id", "home.js::a.btn", "home.js::h.sev", "home.js::attrs", "home.js::btn", "home.js::attr", "home.js::text", "home.js::allKey", "home.js::i", "doctor.js::broken", "doctor.js::orphans",
   "main.js::PROOF_LABELS[g.points]", "main.js::PROOF_LABELS[top.worst]", "main.js::act", "main.js::badges", "main.js::bodyHtml",
   "main.js::c.total", "main.js::c.validate.length", "main.js::chips", "main.js::cs.length", "main.js::dead", "main.js::flag",
   "main.js::g.points", "main.js::groups.length", "main.js::hit.degree", "main.js::k", "main.js::l", "main.js::label",
@@ -89,4 +91,31 @@ test("HTML templates interpolate only escaped or reviewed bare values", () => {
     }
   }
   assert.deepEqual([...new Set(offenders)], [], "wrap in escapeHtml(), or review the value and add it to REVIEWED_BARE");
+});
+
+// Time Savings: Home never counts on its own. Each Home entry point must go through the function that already bumps the
+// counter, and every counter must be on the Rust whitelist (usage_report.py ignores unknown fields).
+// shortcut: text match on top-level function bodies, not a call graph; upgrade if a Home path starts to branch.
+test("Home entry points reach an existing usage counter", () => {
+  const body = (name) => {
+    const m = mainJs.match(new RegExp(`^(?:async )?function ${name}\\b[\\s\\S]*?^}`, "m"));
+    assert.ok(m, `main.js has no top-level function ${name}`);
+    return m[0];
+  };
+  const wiring = mainJs.slice(mainJs.indexOf("initHome({"), mainJs.indexOf("showHomeView();", mainJs.indexOf("initHome({")));
+  const paths = [
+    ["countSearch", "countSearch", "hub_searches"],
+    ["openWiki", "openInViewer", "hub_wikis_opened"],
+    ["openTranscript", "openTranscriptRow", "hub_transcripts_opened"],
+    ["openRecord", "openInViewer", "hub_subscribers_opened"],
+    ["openIntel", "openIntel", "hub_intel_opened"],
+  ];
+  for (const [dep, fn, field] of paths) {
+    assert.match(wiring, new RegExp(`${dep}:[^\\n]*\\b${fn}\\b|\\b${dep},`), `initHome dep ${dep} must call ${fn}, not count by itself`);
+    assert.ok(body(fn).includes(`"${field}"`), `${fn} must bump ${field}`);
+    const rs = readFileSync(join(root, "src-tauri", "src", "lib.rs"), "utf8");
+    assert.ok(rs.includes(`"${field}"`), `${field} is missing from the audit_count whitelist in lib.rs`);
+  }
+  const home = readFileSync(join(root, "src", "home.js"), "utf8");
+  assert.doesNotMatch(home, /audit_count/, "home.js must not bump counters itself");
 });

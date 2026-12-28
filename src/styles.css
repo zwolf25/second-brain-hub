@@ -1503,6 +1503,7 @@ label.transcripts-toggle {
 .od-pill { font-size: var(--fs-xs); font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; padding: 1px 7px; border-radius: var(--r-pill); }
 .od-pill-red { background: var(--red-bg); color: var(--red-fg); }
 .od-pill-yellow { background: var(--alert-bg); color: var(--alert-fg); }
+.od-pill-green { background: var(--ok-bg); color: var(--ok-fg); }
 .od-pill-blue { background: var(--info-bg); color: var(--info-fg); }
 .od-checks { list-style: none; margin: 0 0 0.8em; padding: 0.7em 1em; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.4em 0.9em; font-size: var(--fs-sm); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); color: var(--text); }
 .od-checks li { display: flex; align-items: center; gap: 0.5em; }
@@ -1540,6 +1541,7 @@ label.transcripts-toggle {
 .pl-tabs { display: flex; gap: 1.4em; border-bottom: 1px solid var(--line); margin-top: 0.8em; }
 .pl-tab { background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.5em 0; cursor: pointer; color: var(--muted); font: inherit; }
 .pl-tab.on { color: var(--accent-text); border-color: var(--accent-text); font-weight: 600; }
+.wiki-tabs { flex-shrink: 0; margin-top: 0; padding: 0 1.2em; }
 .pl-tab i { font-style: normal; background: var(--fill); color: var(--text-soft); border-radius: var(--r-md); padding: 0 7px; font-size: var(--fs-sm); margin-left: 4px; }
 .pl-row, .pl-vr { display: flex; align-items: center; gap: 0.8em; padding: 0.6em 0; border-top: 1px solid var(--line-soft); }
 .pl-row > div:first-child, .pl-vr > div:nth-child(2) { flex: 1; }
@@ -1810,7 +1812,7 @@ label.transcripts-toggle {
 
 /* Shared form-control polish (0.27.0): app blue for native checkboxes/radios, one search-box look, one focus ring. */
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accent-fill); }
-input[type="search"], #search-input, #skills-search, #td-q, #sub-q, #map-search, #transcripts-search { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: var(--ctl-h); padding: 0 0.8em; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
+input[type="search"], #search-input, #skills-search, #td-q, #sub-q, #map-search, #transcripts-search, #home-search { -webkit-appearance: none; appearance: none; box-sizing: border-box; height: var(--ctl-h); padding: 0 0.8em; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: var(--text); font: inherit; }
 :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 input:focus-visible, select:focus-visible { outline-offset: 0; }
 
@@ -1930,3 +1932,29 @@ select,
 
 /* Buttons beside a search box use the box's text size, so the pair reads as one row. */
 .search-inputs > .topbar-btn, .sb-search > .topbar-btn { font-size: var(--fs-base); }
+
+/* Home: search everything. Results replace the rest of Home while the box has text. */
+.home-h { margin: 0 0 10px; font-size: var(--fs-lg); }
+#home-search { width: 100%; }
+.home-results, #home-body { margin-top: 10px; }
+.home-grp { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); margin-bottom: 10px; overflow: hidden; }
+.home-gh { display: flex; align-items: center; gap: 0.6em; padding: 8px 12px; background: var(--inset); border-bottom: 1px solid var(--line); }
+.home-gl { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.home-gh .linklike { margin-left: auto; font-size: var(--fs-sm); }
+.home-row { display: flex; align-items: center; gap: 0.8em; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
+.home-row:last-child { border-bottom: none; }
+.home-row:hover, .home-row.sel { background: var(--hover); }
+.home-t { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-m { font-size: var(--fs-sm); color: var(--faint); white-space: nowrap; }
+.home-none { padding: 16px 12px; }
+.home-none p { margin: 4px 0 10px; }
+.home-foot { display: flex; justify-content: space-between; gap: 1em; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--faint); padding: 4px 2px; }
+.home-foot kbd { font: inherit; color: var(--faint); }
+
+.home-h2 { margin-top: 24px; }
+.home-att { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.home-att-t { font-size: var(--fs-sm); color: var(--text-strong); flex: 1 1 260px; }
+.home-att-b { display: flex; gap: 8px; }
+#releases-view .od-back { display: inline-block; margin: 4px 0 8px; }
+.home-feed .home-grp { margin-top: 10px; }
+.home-feed .home-row { cursor: pointer; }

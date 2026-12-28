@@ -35,13 +35,16 @@ const stub = () => {
     get_voc_ready: 0, list_subscribers: [], audit_count: 0, get_index_status: { docs: 0, indexing: false, last_indexed: null },
     get_vault_graph: { nodes: [], edges: [] }, todos_list: [], get_cleanup_age: 30, get_autostart: false, get_doctor_share: true, is_default_md_handler: true,
   };
+  answers.run_doctor = { worst: "ok", checked_at: 1, platform: "macos", checks: [], findings: [] };
+  answers.get_link_health = { broken: [{ source: "a", targets: ["x"] }], orphans: [] };
+  Object.assign(answers, window.__OVERRIDE || {}); // per-state answers (Home states below)
   window.__calls = [];
   window.__TAURI__ = {
     core: { invoke: async (cmd, args) => { window.__calls.push(cmd); return cmd in answers ? structuredClone(answers[cmd]) : null; }, convertFileSrc: (p) => p },
     event: { listen: async () => () => {} },
     dialog: { open: async () => null, confirm: async () => false, message: async () => {} },
     opener: { openPath: async () => {}, openUrl: async () => {}, revealItemInDir: async () => {} },
-    updater: { check: async () => null },
+    updater: { check: async () => window.__UPDATE || null },
     process: { relaunch: async () => {} },
     app: { getVersion: async () => "0.0.0" },
   };
@@ -86,6 +89,66 @@ for (const [w, h] of SIZES) {
       for (const e of errors.slice(before)) failures.push(`${label}: ${e}`);
     }
     await page.close();
+  }
+}
+
+// Home in three states, the Wikis tab strip, and a cleanup finding in Doctor (0.31.0 / 1.0.0 UI).
+const CLEANUP = { id: "cleanup", severity: "yellow", title: "Wiki cleanup is overdue", detail: "Last run 40 days ago.", steps: ["Run /wiki-cleanup."], actions: [] };
+const STATES = {
+  full: { over: { get_config: { vault_path: "/vault", raw_path: "/vault/raw", inbox_path: "/i", shared_raw_path: null, transcripts_path: "/t" }, todos_list: [{ id: "a", title: "Review pricing deck", status: "open", note: "" }, { id: "b", title: "Draft roadmap", status: "in_progress", note: "" }], get_transcripts: [{ vtt: "x", title: "Harborview call", date: "2026-12-20", category: "VoC", header: null, md_exists: true, open_path: "/t/x.md" }], recent_wikis: { items: [1, 2, 3].map((n) => ({ title: `Harborview wiki ${n}`, path: `/vault/wikis/w${n}.md`, section: "", snippet: "", updated: "2026-12-20", score: 1 })), new_count: 0 } }, expect: 1, text: "all caught up", wikis: 3, work: 2 },
+  minimal: { over: {}, expect: 1, text: "all caught up" },
+  attention: {
+    over: { get_inbox_count: 2, get_raw_count: 1, todos_list: [{ id: "r", title: "Call Harborview", status: "open", note: "", remind_at: "2026-01-01T09:00:00Z" }], run_doctor: { worst: "yellow", checked_at: 1, platform: "macos", checks: [], findings: [CLEANUP] },
+      refresh_onedrive_status: { worst: "red", platform: "macos", checked_at: 1, checks: [], facts: [], limited: false, issues: [{ severity: "red", code: "c", title: "Uploads failing", detail: "d", steps: [] }] } },
+    update: { version: "1.0.0", body: "", downloadAndInstall: "x" }, expect: 6, work: 1, health: "to fix", text: "wiki cleanup is overdue", also: ["2 items in your inbox", "1 raw note", "1 reminder has gone off"] },
+};
+for (const [w, h] of SIZES) {
+  for (const scheme of ["light", "dark"]) {
+    for (const [name, st] of Object.entries(STATES)) {
+      const label = `${w}x${h} ${scheme} home-${name}`;
+      const page = await browser.newPage({ viewport: { width: w, height: h }, colorScheme: scheme });
+      const errors = [];
+      page.on("pageerror", (e) => errors.push(String(e.message || e)));
+      page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+      await page.addInitScript((o) => { window.__OVERRIDE = o; }, st.over);
+      if (st.update) await page.addInitScript((u) => { window.__UPDATE = { ...u, downloadAndInstall: async () => {} }; }, st.update);
+      await page.addInitScript(stub);
+      await page.goto(base);
+      await page.waitForTimeout(700);
+      const home = await page.evaluate(() => ({ shown: !document.querySelector("#home-view").classList.contains("hidden"), cards: document.querySelectorAll("#home-start .home-att").length, wikis: document.querySelectorAll("#home-wikis .home-row").length, skills: document.querySelectorAll("#home-skills .home-row").length, suggest: document.querySelectorAll("#home-suggest [data-suggest]").length, health: document.querySelector("#home-health").innerText.toLowerCase(), work: document.querySelectorAll("#home-work .home-grp").length, workH: !document.querySelector("#home-work-h").classList.contains("hidden"), text: document.querySelector("#home-start").innerText.toLowerCase(), title: document.querySelector("#page-title").textContent, rel: document.querySelector("#home-release").innerText.length, relText: document.querySelector("#home-release").innerText.toLowerCase() }));
+      if (!home.shown) failures.push(`${label}: Home is not the landing page`);
+      if (home.title !== "Second Brain Hub") failures.push(`${label}: title is "${home.title}"`);
+      if (home.cards !== st.expect) failures.push(`${label}: ${home.cards} Start here cards, expected ${st.expect}`);
+      for (const t of st.also ?? []) if (!home.text.includes(t.toLowerCase())) failures.push(`${label}: Start here lacks "${t}"`);
+      if (!home.text.includes(st.text)) failures.push(`${label}: Start here lacks "${st.text}"`);
+      if (home.wikis !== (st.wikis ?? 0)) failures.push(`${label}: ${home.wikis} recent wiki rows, expected ${st.wikis ?? 0}`);
+      if (home.skills !== (st.skills ?? 3)) failures.push(`${label}: ${home.skills} new skill rows, expected ${st.skills ?? 0}`);
+      if (home.work !== (st.work ?? 0) || home.workH !== !!st.work) failures.push(`${label}: Your work shows ${home.work} cards (heading ${home.workH}), expected ${st.work ?? 0}`);
+      if (!home.health.includes(st.health ?? "healthy")) failures.push(`${label}: Health card says "${home.health}"`);
+      if (home.suggest !== 1) failures.push(`${label}: Suggest button missing`);
+      if (st.update && !home.relText.includes(`version ${st.update.version} is available`)) failures.push(`${label}: What's new does not lead with the pending update`);
+      if (!st.update && home.relText.includes("is available")) failures.push(`${label}: What's new shows an update that is not pending`);
+      if (!home.rel) failures.push(`${label}: What's new card is empty`);
+      if (name === "full") {
+        // Wikis tab strip: Search <-> Map <-> Link health keeps exactly one page visible.
+        await page.click("#menu-btn"); await page.click("#search-btn"); await page.waitForTimeout(200);
+        for (const tab of ["map", "health", "search"]) {
+          await page.locator(`.wiki-tabs [data-wtab=${tab}]:visible`).click({ timeout: 3000 }).catch((e) => failures.push(`${label}: wiki tab ${tab} click failed: ${e.message.split("\n")[0]}`));
+          await page.waitForTimeout(250);
+          const vis = await page.evaluate(() => [...document.querySelectorAll("main > section")].filter((x) => !x.classList.contains("hidden")).map((x) => x.id));
+          if (vis.length !== 1 || vis[0] !== (tab === "search" ? "search-view" : "map-view")) failures.push(`${label}: wiki tab ${tab} shows ${vis}`);
+        }
+      }
+      if (name === "attention") {
+        await page.evaluate(() => document.querySelector("#doctor-badge").click());
+        await page.waitForTimeout(400);
+        const d = await page.evaluate(() => ({ cards: document.querySelector("#doctor-cards").innerText, links: document.querySelector("#doctor-links").innerText }));
+        if (!d.cards.includes("Wiki cleanup is overdue")) failures.push(`${label}: Doctor lacks the cleanup finding`);
+        if (!d.links.includes("1 broken link")) failures.push(`${label}: Doctor lacks the Link health card`);
+      }
+      for (const e of errors) failures.push(`${label}: ${e}`);
+      await page.close();
+    }
   }
 }
 await browser.close();

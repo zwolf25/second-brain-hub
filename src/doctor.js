@@ -3,12 +3,13 @@
 import { escapeHtml, checkStateWord, doctorSummary, doctorDetails } from "./lib.js";
 import { onedriveWorst, onedriveLine, showOneDriveView } from "./onedrive.js";
 
-let invoke, toast, showView, syncMenuDot, openClaude, getVersion;
+let invoke, toast, showView, syncMenuDot, openClaude, getVersion, openLinkHealth;
 let report = null;
 let running = false;
 const view = () => document.querySelector("#doctor-view");
 
 export const doctorWorst = () => report?.worst ?? "ok";
+export const doctorReport = () => report;
 
 const detailHtml = (d) => {
   const lines = d.split("\n");
@@ -37,8 +38,25 @@ function render() {
     .join("");
   document.querySelector("#doctor-checked").textContent = `Last checked ${new Date(report.checked_at * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
   renderOd();
+  renderLinks();
   syncTag();
   syncMenuDot();
+  document.dispatchEvent(new Event("doctor-changed"));
+}
+
+// Info card (not counted, not on Home): wiki link health lives on the Wikis page; Doctor only points to it.
+async function renderLinks() {
+  const card = document.querySelector("#doctor-links");
+  try {
+    const h = await invoke("get_link_health");
+    const broken = h.broken.reduce((n, b) => n + b.targets.length, 0), orphans = h.orphans.length;
+    card.className = `od-card doctor-od ${broken + orphans ? "od-blue" : "od-green"}`; // blue = for your information, green = nothing to look at
+    card.innerHTML = `<div class="doctor-od-row"><div><h3>Wiki link health</h3><p>${broken} broken ${broken === 1 ? "link" : "links"}, ${orphans} ${orphans === 1 ? "note" : "notes"} nothing links to. For your information, not counted as things to fix.</p></div><button class="topbar-btn">Open Link health</button></div>`;
+    card.querySelector("button").addEventListener("click", () => openLinkHealth());
+    card.classList.remove("hidden");
+  } catch {
+    card.classList.add("hidden"); // no vault or no index yet: nothing to show
+  }
 }
 
 // Always-on OneDrive card under the passed checks (healthy or not): live status line and the way to the page.
@@ -95,7 +113,7 @@ export function showDoctorView() {
 }
 
 export function initDoctor(deps) {
-  ({ invoke, toast, showView, syncMenuDot, openClaude, getVersion } = deps);
+  ({ invoke, toast, showView, syncMenuDot, openClaude, getVersion, openLinkHealth } = deps);
   document.querySelector("#doctor-badge").addEventListener("click", showDoctorView);
   document.addEventListener("onedrive-changed", () => { renderOd(); syncTag(); });
   document.querySelector("#doctor-open-btn")?.addEventListener("click", showDoctorView);
