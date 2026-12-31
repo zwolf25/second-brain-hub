@@ -2,6 +2,12 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 1.2.1
+
+- **Why:** the UI audit left three items that needed a decision: two ways to build a pop-up (TD-50, TD-65), uneven list-row padding (TD-57) and small body text on cards (TD-64). Decisions: dialog everywhere, rows 8px 12px, row titles and card text at base size.
+- **What:** (1) `#rule-modal` is a `<dialog>`: `showModal()`/`close()`; the Tab trap, document-wide Escape listener and `ruleOpener` focus restore in `main.js` are deleted because the element does them; backdrop click uses the rect test Todos already had. `styles.css` has one base `dialog` rule (border, radius, panel, scrim backdrop) and `.modal-overlay` is gone. (2) `--row-pad: 8px 12px` token used by search results, Skills rows, Transcript rows, Todos rows, Home rows and Subscribers rows. (3) `.od-card p/ol`, `.od-checks`, `.od-items` and `.doctor-banner p` use `--fs-base`; metadata, hints and labels stay small. (4) Guards: a test that fails on a `modal-overlay` or `role="dialog"` div; the UI scan counts modal divs by class token (it matched `modal-field` before, so "5 modal divs" was really 1); `render_check.mjs` opens the Auto rule dialog and checks it sits above the page and Escape closes it.
+- **Not verified:** any page on screen. Expect Search results and Skills rows slightly denser, Skills rows indented 12px, Todos rows 6px wider, Doctor and OneDrive card text larger. Escape inside the folder picker or a date picker, the native file picker layering over the dialog, and Windows are untested.
+
 ## 1.2.0
 
 - **Why:** a backlog sweep after 1.1.4. The What's new bug (CSP `connect-src`) showed the test setup could not catch a blocked request, and the 1.1.x UI audit left shared styles half done.

@@ -878,30 +878,19 @@ async function openRuleModal(index, presetAction) {
   syncRuleForm();
   syncMode();
   updateRuleSummaries();
-  ruleOpener = document.activeElement;
-  ruleModal.classList.remove("hidden");
+  ruleModal.showModal();
   rf.q("input, select, button")?.focus();
   refreshRulePreview();
 }
-let ruleOpener = null;
-const closeRuleModal = () => {
-  if (ruleModal.classList.contains("hidden")) return;
-  ruleModal.classList.add("hidden");
-  ruleOpener?.focus?.();
-};
-// Tab stays inside the open rule modal.
-ruleModal.addEventListener("keydown", (e) => {
-  if (e.key !== "Tab") return;
-  const f = [...ruleModal.querySelectorAll("button, input, select, textarea, a[href]")].filter((x) => !x.disabled && x.offsetParent);
-  if (!f.length) return;
-  const first = f[0], last = f[f.length - 1];
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-});
+// <dialog> gives the focus trap, Escape and focus restore (BACKLOG TD-50, TD-65).
+const closeRuleModal = () => ruleModal.open && ruleModal.close();
 document.querySelector("#add-rule-btn").addEventListener("click", () => openRuleModal(-1));
 document.querySelector("#rule-cancel").addEventListener("click", closeRuleModal);
-ruleModal.addEventListener("click", (e) => e.target === ruleModal && closeRuleModal());
-document.addEventListener("keydown", (e) => e.key === "Escape" && closeRuleModal());
+// Backdrop click closes; the dialog's own padding also targets it, hence the rect test (same as Todos).
+ruleModal.addEventListener("click", (e) => {
+  const r = ruleModal.getBoundingClientRect();
+  if (e.target === ruleModal && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) closeRuleModal();
+});
 document.querySelector("#rule-dest-btn").addEventListener("click", async (e) => {
   e.preventDefault();
   const dest = await openDialog({ directory: true, multiple: false });

@@ -138,3 +138,10 @@ test("the wiki-cleanup due threshold is the same in lib.js and dispatch.rs", () 
   assert.ok(js && rs, "constant not found");
   assert.equal(js, rs);
 });
+
+// BACKLOG TD-50, TD-65 (1.2.1): every pop-up is a <dialog>; a div overlay would need its own focus trap, Escape and focus restore.
+test("index.html has no div-based modal or role=dialog div", () => {
+  const html = readFileSync(join(root, "src", "index.html"), "utf8");
+  assert.ok(!/class="[^"]*modal-overlay/.test(html), "modal-overlay div found; use <dialog>");
+  assert.ok(!/<div[^>]*role="dialog"/.test(html), "div with role=dialog found; use <dialog>");
+});

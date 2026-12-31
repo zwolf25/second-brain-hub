@@ -90,6 +90,19 @@ for (const [w, h] of SIZES) {
       else if (info.h < 150) failures.push(`${label}: page ${info.id} is only ${Math.round(info.h)}px tall`);
       for (const e of errors.slice(before)) failures.push(`${label}: ${e}`);
     }
+    // The Auto rule pop-up is a <dialog> (1.2.1): it opens modally, sits above the page, and Escape closes it.
+    {
+      const label = `${w}x${h} ${scheme} rule-dialog`;
+      const before = errors.length;
+      await page.click("#menu-btn").catch(() => {}); await page.click("#settings-badge").catch(() => {});
+      await page.evaluate(() => { const b = document.querySelector("#add-rule-btn"); b.disabled = false; b.click(); }); // disabled until a transcripts folder is set
+      await page.waitForTimeout(300);
+      const open = await page.evaluate(() => { const d = document.querySelector("#rule-modal"); const r = d.getBoundingClientRect(); return { open: d.open, w: r.width, h: r.height, top: document.elementFromPoint(r.left + r.width / 2, r.top + 20)?.closest("#rule-modal") !== null }; });
+      if (!open.open || open.w < 200 || open.h < 150 || !open.top) failures.push(`${label}: dialog not open, squeezed or covered: ${JSON.stringify(open)}`);
+      await page.keyboard.press("Escape");
+      if (await page.evaluate(() => document.querySelector("#rule-modal").open)) failures.push(`${label}: Escape did not close the dialog`);
+      for (const e of errors.slice(before)) failures.push(`${label}: ${e}`);
+    }
     await page.close();
   }
 }

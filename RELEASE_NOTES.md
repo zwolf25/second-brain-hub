@@ -1,1 +1,1 @@
-Smoother Home (data is reused for 30 seconds, Refresh reloads it), consistent dates in Transcripts and Market Intel, and matching pills, tabs, cards and key hints across the app. Behind the scenes: new checks that would have caught the 1.1.3 What's new problem.
+The Auto rule pop-up now uses the standard dialog (Escape, Tab and focus work the same as Todos), list rows share one spacing, and Doctor and OneDrive card text is easier to read.

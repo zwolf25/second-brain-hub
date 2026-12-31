@@ -99,7 +99,7 @@ def scan(root):
     r["scales"] = {"font_size": dict(fs), "border_radius": dict(br), "raw_font_size": {k: v for k, v in raw_fs.items() if v}, "raw_border_radius": {k: v for k, v in raw_br.items() if v},
                    "distinct_font_size": len(fs), "distinct_border_radius": len(br)}
     r["inline_styles"] = {"index.html": len(re.findall(r'\sstyle="', html)), **{n: c for n, t in js.items() if (c := len(re.findall(r'style=\\?"', t)))}}
-    r["modals"] = {"dialog_elements": len(re.findall(r"<dialog\b", html)), "modal_divs": len(re.findall(r'class="[^"]*\bmodal\b', html)),
+    r["modals"] = {"dialog_elements": len(re.findall(r"<dialog\b", html)), "modal_divs": len(re.findall(r'<div[^>]*class="(?:[^"]*\s)?modal(?:-overlay)?[\s"]', html)),
                    "js_showModal": sum(t.count("showModal(") for t in js.values())}
     r["summary"] = {k: (len(v) if isinstance(v, list) else v) for k, v in r.items() if k in ("hardcoded_colors", "undefined_tokens")}
     r["summary"]["hardcoded_in_diff"] = sum(c["in_diff"] for c in r["hardcoded_colors"])
