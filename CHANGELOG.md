@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 1.1.1
+
+- **Why:** five Dependabot dependency updates were open after 1.1.0, and merging them one by one on `main` re-ran the release job at version 1.1.0, which re-uploaded the Intel Mac and Windows 1.1.0 installers so their signatures no longer matched `latest.json` (auto-update to 1.1.0 would fail the signature check on those two platforms). 1.1.1 republishes every platform and `latest.json` together.
+- **What:** tracing-subscriber 0.3.24, serde 1.0.230, sha2 0.11.3, notify 9.0.1, walkdir 3.0.0 (major). No source changes.
+- **Lesson:** merging a Dependabot PR to `main` without a version bump re-runs the release job for the current version. Bump the version in the same push, or merge them as one batch with a bump.
+- **Verified:** full test and clippy gates on the merged tree (see release notes for 1.1.1 checks).
+
 ## 1.1.0
 
 - **Why:** Home only helps when the Hub is open, and the OS notifications already in the app (OneDrive red, todo reminders) most likely never reached anyone: the Hub had no entry in macOS Notification Center, never asked for permission, and ignored `show()` errors. Todo hnrp1; plan `~/.claude/plans/i-want-to-plan-mutable-rocket-of-d6ff79e1-4bde-4f18-8157-b32404d1a5e4.md`.
