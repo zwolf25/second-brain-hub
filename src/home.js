@@ -2,11 +2,13 @@
 // (hub_searches, hub_wikis_opened, hub_subscribers_opened, hub_intel_opened, hub_transcripts_opened) stay where they are.
 // Nothing here logs or stores a query or a result.
 import { doctorReport, refreshDoctor, showDoctorView } from "./doctor.js";
+import { initReleases, renderRelease, showReleases } from "./home-release.js";
 import { onedriveAttention, snoozeOneDrive, showOneDriveView } from "./onedrive.js";
-import { doctorSummary, homeAttention, homeHealth, releasesFor, recentSkills, escapeHtml, formatUpdated, homeRank, HOME_ORDER, HOME_CAP, planSearch, subRows, subDefaults, subDay, todoVisible, todoStatusLabel, todoHome, todoFired, nextReminderMs } from "./lib.js";
+import { doctorSummary, homeAttention, homeHealth, recentSkills, escapeHtml, formatUpdated, homeRank, HOME_ORDER, HOME_CAP, planSearch, subRows, subDefaults, todoVisible, todoStatusLabel, todoHome, todoFired, nextReminderMs } from "./lib.js";
 
 const $ = (s) => document.querySelector(s);
 const LABEL = { wikis: "Wikis", skills: "Skills", todos: "Todos", transcripts: "Transcripts", subscribers: "Subscribers", intel: "Market Intel" };
+const FEED = 30 * 1000; // the Home feeds are reused for 30 s, so going back and forth between pages does not refetch each time; header Refresh clears them
 const FRESH = 5 * 60 * 1000; // loaded data is reused for 5 minutes, like the pages that keep rows until Refresh
 
 let api, seq = 0, timer = null, ss = null, lastQ = "", cache = {};
@@ -15,9 +17,9 @@ const today = () => {
   const d = new Date(), two = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 };
-const load = (key, fn) => {
+const load = (key, fn, ttl = FRESH) => {
   const c = cache[key];
-  if (c && Date.now() - c.at < FRESH) return c.p;
+  if (c && Date.now() - c.at < ttl) return c.p;
   const p = fn();
   cache[key] = { at: Date.now(), p };
   p.catch(() => delete cache[key]);
@@ -139,31 +141,6 @@ function renderStart() {
     : '<div class="od-card od-green home-att"><span class="home-att-t">You are all caught up.</span></div>';
 }
 
-// Releases come from the bundled src/releases.json (release_prep.py appends each release). A missing file just hides the card.
-let rels = null;
-async function releases() {
-  if (rels) return rels;
-  try {
-    rels = releasesFor(await (await fetch("./releases.json")).json(), await api.getVersion());
-  } catch { rels = []; }
-  return rels;
-}
-const relBody = (r) => `<h3>Version ${escapeHtml(r.version)}</h3><p class="muted">${escapeHtml(subDay(r.date))}</p><p>${escapeHtml(r.notes)}</p>`;
-async function renderRelease() {
-  const rows = await releases();
-  const pend = api.pendingUpdate();
-  // A pending update leads: its notes (from the updater) and the Update & Restart button, then the installed version below.
-  const lead = pend ? `<div class="od-card od-green"><h3>Version ${escapeHtml(pend.version)} is available</h3>${pend.body ? `<p>${escapeHtml(pend.body)}</p>` : ""}<button type="button" class="topbar-btn update-now" data-whatsnew-update>Update &amp; Restart</button></div>` : "";
-  $("#home-release").innerHTML = lead + (rows.length
-    ? `<div class="od-card od-blue">${pend ? '<p class="muted">Your version</p>' : ""}${relBody(rows[0])}<button class="linklike" id="home-past">See past releases</button></div>`
-    : '<p class="muted">Release notes are not available.</p>');
-}
-async function showReleases() {
-  const rows = await releases();
-  $("#releases-list").innerHTML = rows.map((r) => `<div class="od-card od-blue">${relBody(r)}</div>`).join("") || '<p class="muted">Release notes are not available.</p>';
-  api.showReleases();
-}
-
 // Shared markup for the Recently updated wikis, New skills and Your work cards (all values escaped here; `btn` is a constant button).
 const feedRow = (title, meta, attrs = "", btn = "") => `<div class="home-row" ${attrs}><span class="home-t">${escapeHtml(title)}</span><span class="home-m">${escapeHtml(meta)}</span>${btn}</div>`;
 const feedBtn = (attr, text) => `<button type="button" class="topbar-btn" ${attr}>${text}</button>`;
@@ -174,7 +151,7 @@ let recentWikis = [];
 async function renderWikis() {
   const el = $("#home-wikis");
   try {
-    recentWikis = (await api.invoke("recent_wikis", { since: null, family: null, limit: 5 })).items;
+    recentWikis = (await load("feed:wikis", () => api.invoke("recent_wikis", { since: null, family: null, limit: 5 }), FEED)).items;
   } catch { recentWikis = []; }
   el.innerHTML = recentWikis.length
     ? feedGrp("Recently updated wikis", "Search all", "wikis", recentWikis.map((r, i) => feedRow(r.title, formatUpdated(r.updated), `data-i="${i}"`, feedBtn("data-open", "Open"))))
@@ -186,7 +163,7 @@ let newSkills = [];
 async function renderSkills() {
   const el = $("#home-skills");
   try {
-    newSkills = recentSkills(await api.invoke("get_packs"));
+    newSkills = recentSkills(await load("feed:packs", () => api.invoke("get_packs"), FEED));
   } catch { newSkills = []; }
   el.innerHTML = newSkills.length
     ? feedGrp("New skills", "All skills", "skills", newSkills.map(({ pack: p, skill: x }, i) => feedRow(x.name, `${p.label} · ${formatUpdated(x.added)}`, `data-i="${i}"`, p.state === "on" ? feedBtn("data-run", "Run") : "")))
@@ -199,8 +176,8 @@ let workTranscripts = [];
 async function renderWork() {
   const el = $("#home-work");
   const [tasks, rows] = await Promise.all([
-    api.invoke("todos_list").catch(() => null),
-    api.invoke("get_config").then((c) => (c.transcripts_path ? api.invoke("get_transcripts") : null)).catch(() => null),
+    load("feed:todos", () => api.invoke("todos_list"), FEED).catch(() => null),
+    load("feed:config", () => api.invoke("get_config"), FEED).then((c) => (c.transcripts_path ? load("transcripts", () => api.invoke("get_transcripts")) : null)).catch(() => null),
   ]);
   const work = tasks ? todoHome(tasks) : null;
   // Repaint when the next reminder fires, so a card appears while Home stays open (a timer runs only while Home is showing).
@@ -226,7 +203,7 @@ function renderHealth() {
   $("#home-health").innerHTML = `<div class="od-card od-${h.sev} home-att"><div class="home-att-t">${h.lines.map(escapeHtml).join(" ")}</div><div class="home-att-b"><button type="button" class="topbar-btn" data-health>Open Doctor</button></div></div>`;
 }
 async function loadHealth() {
-  cleanupAge = await api.invoke("get_cleanup_age").then((a) => (a === null ? null : { age: a }), () => null);
+  cleanupAge = await load("feed:cleanup", () => api.invoke("get_cleanup_age"), FEED).then((a) => (a === null ? null : { age: a }), () => null);
   renderHealth();
 }
 
@@ -250,11 +227,13 @@ export function showHome(restore = false) {
 
 // Header Refresh on any page: re-reads the Home sources that Start here and Setup health draw from (reminders, cleanup age, feeds).
 export function refreshHome() {
+  cache = {}; // header Refresh means "read it again"
   return Promise.all([renderWork(), loadHealth(), renderWikis(), renderSkills()]);
 }
 
 export function initHome(deps) {
   api = deps;
+  initReleases(deps);
   $("#home-wikis").addEventListener("click", (e) => {
     if (e.target.closest("[data-all]")) return api.seeAll("wikis", "");
     const row = e.target.closest(".home-row");

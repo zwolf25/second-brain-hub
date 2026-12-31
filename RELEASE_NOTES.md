@@ -1,1 +1,1 @@
-Fixes Home's What's new card, which said release notes were not available, and makes text weights on Home consistent.
+Smoother Home (data is reused for 30 seconds, Refresh reloads it), consistent dates in Transcripts and Market Intel, and matching pills, tabs, cards and key hints across the app. Behind the scenes: new checks that would have caught the 1.1.3 What's new problem.

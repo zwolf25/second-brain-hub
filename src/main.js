@@ -506,7 +506,7 @@ function renderTranscripts() {
     li.className = `skill-row transcript-row${r.duplicate_of ? " is-dup" : ""}`;
     li.tabIndex = 0;
     li.dataset.vtt = r.vtt;
-    const meta = [r.date, `${r.speakers} speaker${r.speakers === 1 ? "" : "s"}`, `${r.duration_min} min`, `${r.words.toLocaleString()} words`];
+    const meta = [formatUpdated(r.date), `${r.speakers} speaker${r.speakers === 1 ? "" : "s"}`, `${r.duration_min} min`, `${r.words.toLocaleString()} words`];
     li.innerHTML = `
       <div class="transcript-head">
         <input type="checkbox" class="t-sel" aria-label="Select"${selectedTranscripts.has(r.vtt) ? " checked" : ""}${r.duplicate_of ? " disabled" : ""} />
@@ -2783,7 +2783,7 @@ function compHtml(comp, status, q = "") {
   const records = (o) => (o.output_date ? `${o.new_upstream} new records since ${escapeHtml(o.output_date)}` : "no update date found, so treated as stale");
   const card = ({ o, profile }) => `<div class="pl-pcard"><div class="nm">${escapeHtml(showName(profile.name))} <span class="pl-dot ${o.stale ? "stale" : "fresh"}"></span><span class="muted">${o.stale ? "stale" : "current"}</span></div><div class="pl-prof">${escapeHtml(competitorLine(profile))}</div><div class="muted">${records(o)}</div><div class="pl-acts">${open(o)}${update(o)}</div></div>`;
   const other = ({ o, profile, added }) => (added
-    ? `<div class="pl-row"><div><b>${escapeHtml(showName(added.name))}</b> <span class="pl-dot stale"></span><span class="muted">not yet researched</span><div class="muted">Added ${escapeHtml(added.date)} · ${added.queued ?? 0} queued item${added.queued === 1 ? "" : "s"} waiting for the first report</div></div><div class="pl-acts"><button class="topbar-btn" data-run="${escapeHtml(`/sc-competitor-research ${added.name}`)}">Run research</button></div></div>`
+    ? `<div class="pl-row"><div><b>${escapeHtml(showName(added.name))}</b> <span class="pl-dot stale"></span><span class="muted">not yet researched</span><div class="muted">Added ${escapeHtml(formatUpdated(added.date))} · ${added.queued ?? 0} queued item${added.queued === 1 ? "" : "s"} waiting for the first report</div></div><div class="pl-acts"><button class="topbar-btn" data-run="${escapeHtml(`/sc-competitor-research ${added.name}`)}">Run research</button></div></div>`
     : `<div class="pl-row" ${path(o.name) ? `data-doc="${escapeHtml(path(o.name))}" title="Double-click to open"` : ""}><div><b>${escapeHtml(showName(compName(o.name)))}</b> <span class="pl-dot ${o.stale ? "stale" : "fresh"}"></span><span class="muted">${o.stale ? "stale" : "current"}</span>${profile ? `<div class="pl-prof">${escapeHtml(competitorLine(profile))}</div>` : ""}<div class="muted">${records(o)}</div></div><div class="pl-acts">${open(o)}${update(o)}</div></div>`);
   const watch = (w) => {
     const go = watchReady(w), n = w.mentions ?? 0;
@@ -2806,7 +2806,7 @@ const plLines = (pairs) => pairs.filter(([, v]) => v).map(([k, v]) => `<span cla
 function vocDetail(g) {
   const r = g.best, c = r.contact;
   const contact = c && (c.name || c.email) ? [escapeHtml(c.name || ""), escapeHtml(c.title || ""), c.email ? `<a href="mailto:${escapeHtml(c.email)}">${escapeHtml(c.email)}</a>` : ""].filter(Boolean).join(" · ") : `<span class="muted">no contact on file in SFDC</span>`;
-  const others = g.others.map((o) => `${escapeHtml(VOC_TYPES[vocType(o)])} ${vocShown(o)} · ${escapeHtml(o.date)}${o.opp_name ? ` · ${escapeHtml(o.opp_name)}` : ""}`).join("<br>");
+  const others = g.others.map((o) => `${escapeHtml(VOC_TYPES[vocType(o)])} ${vocShown(o)} · ${escapeHtml(formatUpdated(o.date))}${o.opp_name ? ` · ${escapeHtml(o.opp_name)}` : ""}`).join("<br>");
   const money = `${vocShown(r)}${r.acv_source && typeof r.acv === "number" ? ` <span class="muted">(${escapeHtml(r.acv_source)})</span>` : ""}${r.amount_flag && r.raw_amount ? ` <span class="muted">SFDC amount field says ${vocMoney(r.raw_amount)}, which looks wrong; check the opportunity</span>` : ""}${r.locations ? ` <span class="muted">${r.locations} locations</span>` : ""}`;
   return `<div class="pl-detail">${plLines([
     ["Opportunity", `${escapeHtml(r.opp_name)}${r.sfdc_url ? ` <button type="button" class="linklike" data-ext="${escapeHtml(r.sfdc_url)}">Open in Salesforce</button>` : ""}`], ["Annual value", money],
@@ -2814,7 +2814,7 @@ function vocDetail(g) {
     ["Competitor", escapeHtml(r.competitor)],
     ["Sales rep", escapeHtml(r.sales_rep)], ["CSM", escapeHtml(r.csm)], ["Contact", contact],
     ["Customer", r.current_customer ? "Current customer: run the active-customer gate before any outreach" : ""],
-    ["Closed", `${escapeHtml(r.date)} (${plDays(r.date)} days ago; leaves the 90 day window in ${Math.max(0, 90 - plDays(r.date))} days)`],
+    ["Closed", `${escapeHtml(formatUpdated(r.date))} (${plDays(r.date)} days ago; leaves the 90 day window in ${Math.max(0, 90 - plDays(r.date))} days)`],
     ["Other deals", others],
   ])}${!r.reason_text && !r.why ? `<div class="muted">No reason recorded in SFDC for this deal.</div>` : ""}</div>`;
 }
@@ -2903,7 +2903,7 @@ function renderVoc() {
       : canClaim ? `<button class="topbar-btn" data-claim="${escapeHtml(r.key)}">Claim</button>` : `<button class="topbar-btn" disabled title="No Second Brain inbox found for you, so Claim is off. Run onboarding to get one.">Claim</button>`;
     const act = r.declined ? "" : r.requested_by || /requested|scheduled|done/i.test(r.status) ? `<span class="muted">Requested${r.requested_by ? ` by ${escapeHtml(r.requested_by)}` : ""}</span> ${r.requested_by ? `<button type="button" class="linklike" data-unreq="${escapeHtml(r.key)}">Clear</button>` : ""}` : `<button class="topbar-btn" data-req="${escapeHtml(r.key)}">Request VoC</button> <button type="button" class="linklike" data-dismiss="${escapeHtml(r.key)}">Dismiss</button>`;
     const badges = `${g.others.length ? `<span class="muted">+${g.others.length} more deal${g.others.length > 1 ? "s" : ""}</span>` : ""}`;
-    return `<div class="pl-vrow"><div class="pl-vr"><span class="pl-tag ${t}">${escapeHtml(VOC_TYPES[t])}</span><div tabindex="0" role="button" data-open="${escapeHtml(r.key)}" class="pl-vmain"><b>${open ? "▾" : "▸"} ${escapeHtml(r.account)}</b> ${badges}<div class="muted">${vocShown(r)} · ${escapeHtml(r.date)} · ${escapeHtml((r.why || r.reason_text || "no reason recorded").slice(0, 110))}</div></div><div>${own}</div><div>${act}</div></div>${open ? vocDetail(g) : ""}</div>`;
+    return `<div class="pl-vrow"><div class="pl-vr"><span class="pl-tag ${t}">${escapeHtml(VOC_TYPES[t])}</span><div tabindex="0" role="button" data-open="${escapeHtml(r.key)}" class="pl-vmain"><b>${open ? "▾" : "▸"} ${escapeHtml(r.account)}</b> ${badges}<div class="muted">${vocShown(r)} · ${escapeHtml(formatUpdated(r.date))} · ${escapeHtml((r.why || r.reason_text || "no reason recorded").slice(0, 110))}</div></div><div>${own}</div><div>${act}</div></div>${open ? vocDetail(g) : ""}</div>`;
   }).join("") + (groups.length > 60 ? `<div class="muted">Showing the top 60 of ${groups.length}. Search to narrow.</div>` : "") || `<div class="muted">No candidates match.</div>`;
 }
 

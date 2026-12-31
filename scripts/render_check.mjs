@@ -51,12 +51,14 @@ const stub = () => {
 };
 
 // ES modules do not load over file://, and the app uses root-relative paths, so serve src/ on a random local port.
+// The app's real CSP, so a request it would block (BACKLOG TD-67, 1.1.4) shows up as a console error here.
+const CSP = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), "..", "src-tauri", "tauri.conf.json"), "utf8")).app.security.csp;
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".json": "application/json" };
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, "http://x").pathname === "/" ? "/index.html" : new URL(req.url, "http://x").pathname;
   try {
     const body = await readFile(join(src, path));
-    res.writeHead(200, { "content-type": TYPES[path.slice(path.lastIndexOf("."))] || "application/octet-stream" }).end(body);
+    res.writeHead(200, { "content-type": TYPES[path.slice(path.lastIndexOf("."))] || "application/octet-stream", "content-security-policy": CSP }).end(body);
   } catch { res.writeHead(404).end(); }
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));

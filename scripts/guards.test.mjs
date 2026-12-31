@@ -119,3 +119,22 @@ test("Home entry points reach an existing usage counter", () => {
   const home = readFileSync(join(root, "src", "home.js"), "utf8");
   assert.doesNotMatch(home, /audit_count/, "home.js must not bump counters itself");
 });
+
+// BACKLOG TD-67: 1.1.4 fixed What's new, blocked since 1.0.0 because connect-src lacked 'self'. The headless render check now
+// serves the real CSP; this guard fails earlier, without a browser.
+test("every fetch / XHR / WebSocket in src/ is allowed by the CSP connect-src", () => {
+  const conf = JSON.parse(readFileSync(join(root, "src-tauri", "tauri.conf.json"), "utf8"));
+  const connect = (conf.app.security.csp.match(/connect-src ([^;]*)/) ?? [, ""])[1].split(/\s+/);
+  const files = readdirSync(join(root, "src")).filter((f) => f.endsWith(".js") || f === "index.html");
+  const uses = files.filter((f) => /(^|[^\w.])fetch\(|XMLHttpRequest|new WebSocket\(|new EventSource\(/.test(readFileSync(join(root, "src", f), "utf8").split("\n").filter((l) => !l.trimStart().startsWith("//")).join("\n")));
+  if (uses.length) assert.ok(connect.includes("'self'"), `${uses.join(", ")} make network requests but connect-src lacks 'self': ${connect.join(" ")}`);
+});
+
+// BACKLOG TD-61: the 28-day cleanup threshold lives in dispatch.rs (Doctor finding, banner) and lib.js (Home Health wording).
+// shortcut: parity test, not a single source; upgrade if a third copy appears.
+test("the wiki-cleanup due threshold is the same in lib.js and dispatch.rs", () => {
+  const js = readFileSync(join(root, "src", "lib.js"), "utf8").match(/CLEANUP_DUE_DAYS = (\d+)/)?.[1];
+  const rs = readFileSync(join(root, "src-tauri", "src", "dispatch.rs"), "utf8").match(/CLEANUP_DUE_DAYS: i64 = (\d+)/)?.[1];
+  assert.ok(js && rs, "constant not found");
+  assert.equal(js, rs);
+});

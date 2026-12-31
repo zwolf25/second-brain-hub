@@ -1,5 +1,10 @@
 [
  {
+  "version": "1.2.0",
+  "date": "2026-12-31",
+  "notes": "Smoother Home (data is reused for 30 seconds, Refresh reloads it), consistent dates in Transcripts and Market Intel, and matching pills, tabs, cards and key hints across the app. Behind the scenes: new checks that would have caught the 1.1.3 What's new problem."
+ },
+ {
   "version": "1.1.4",
   "date": "2026-12-31",
   "notes": "Fixes Home's What's new card, which said release notes were not available, and makes text weights on Home consistent."
@@ -43,10 +48,5 @@
   "version": "0.30.4",
   "date": "2026-12-26",
   "notes": "Fixes the Skills page, which would not open in 0.30.2 and 0.30.3. Search boxes and the Filter button beside them now match in text size and style."
- },
- {
-  "version": "0.30.3",
-  "date": "2026-12-25",
-  "notes": "Transcripts and Search now scroll as one page, so their lists are no longer squeezed on a short window. Search boxes and the buttons next to them are the same height, and the OneDrive and Doctor check lists name each result in text as well as color."
  }
 ]

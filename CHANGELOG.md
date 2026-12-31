@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 1.2.0
+
+- **Why:** a backlog sweep after 1.1.4. The What's new bug (CSP `connect-src`) showed the test setup could not catch a blocked request, and the 1.1.x UI audit left shared styles half done.
+- **What:** (1) Guards: `guards.test.mjs` fails if any `fetch`/XHR/WebSocket in `src/` is not allowed by the CSP `connect-src` (TD-67) and if the 28-day cleanup threshold differs between `lib.js` and `dispatch.rs` (TD-61, a parity test, not a single source). `render_check.mjs` now serves pages with the real CSP from `tauri.conf.json`; verified that it reports the 1.1.3 failure. (2) Home: the feeds (wikis, packs, todos, config, cleanup age) go through the existing `load` cache for 30 s, and header Refresh clears it; the What's new code moved to `src/home-release.js` (TD-62). (3) `formatUpdated` for Transcripts, Market Intel "added", "closed" and VoC dates (TD-63; sorting and filtering still use the raw value). (4) `styles.css`, last block: one pill family (`.od-pill`, `.pack-pill`, `.badge-new`, `.badge-stale`, `.nav-tag`, tab counts: 0.75em, 600, pill radius), one tab strip (`.td-tab` joined `.pl-tab`), one `kbd` style, one card base (panel background, medium radius) (TD-56, 58, 59, 60). (5) TD-66: the 21 light-only tokens are sizes, radii and mid-tone badge colors, so no dark-mode gap; nothing changed.
+- **Not done:** TD-57 (rows: hover, divider and selected colors already share tokens; only padding differs), TD-64 beyond Home, the `<dialog>` migration (TD-50, TD-65), F-28 and F-32 (design questions, see BACKLOG).
+- **Not verified:** any page on screen, in light or dark. Expect small visible changes: pills slightly smaller (Skills pack pills, tab counts), Todos tabs spaced like the other tab strips, Subscribers and Recent boxes on the panel background.
+
 ## 1.1.4
 
 - **Why:** two things the owner saw after updating to 1.1.3. (1) Home's What's new said "Release notes are not available." The page loads `releases.json` with `fetch("./releases.json")`, but the CSP's `connect-src` was `ipc: http://ipc.localhost` with no `'self'`, and `connect-src` overrides `default-src`, so the app blocks the same-origin fetch and `renderRelease` falls back to the empty message. Probably broken since 1.0.0 (the headless render check does not apply the Tauri CSP, so it never caught it). (2) Text weights on Home still differed: headings, card labels and row titles were 600, the Version card title was 700 (browser default), Start here text was 400.
