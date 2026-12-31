@@ -1,1 +1,1 @@
-Behind-the-scenes update: refreshed several internal libraries (logging, file watching, hashing, serialization, folder walking). No change to how the Hub looks or works.
+The Refresh button now updates everything under Start here on Home, from any page. Before, items like Doctor findings could stay stale until you opened their page.

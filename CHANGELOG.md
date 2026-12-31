@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 1.1.2
+
+- **Why:** after fixing the template drift on disk, the Hub's Home page still showed it: header Refresh re-ran the Doctor only while the Doctor page was open, so Home's Start here card and the ☰ dot kept the launch-time scan until the hourly timer. The same gap hit OneDrive (re-checked only on its own page), the update check, the inbox/raw counts and the reminders count.
+- **What:** (1) `main.js` header Refresh handler now always calls `refreshOneDrive` (toast only when its page is open), `checkForAppUpdate` (quiet), `refreshDoctor`, `refreshRawBadge`, `refreshInboxBadge` and the new `refreshHome`. (2) `home.js` exports `refreshHome()` (reminders via `renderWork`, cleanup age via `loadHealth`, wikis and skills feeds). No Rust changes.
+- **Cost:** each Refresh click now also runs `doctor-scan.py` and an update check.
+- **Not verified:** the behavior in the running app (syntax check, `npm test` and `render_check.mjs` only); Windows.
+
 ## 1.1.1
 
 - **Why:** five Dependabot dependency updates were open after 1.1.0, and merging them one by one on `main` re-ran the release job at version 1.1.0, which re-uploaded the Intel Mac and Windows 1.1.0 installers so their signatures no longer matched `latest.json` (auto-update to 1.1.0 would fail the signature check on those two platforms). 1.1.1 republishes every platform and `latest.json` together.

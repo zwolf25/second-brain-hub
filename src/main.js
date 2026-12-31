@@ -1,7 +1,7 @@
 import { initDoctor, showDoctorView, doctorWorst, refreshDoctor } from "./doctor.js";
 import { initOneDrive, showOneDriveView, refreshOneDrive, onedriveWorst } from "./onedrive.js";
 import { initTodos, showTodosView, refreshTodos } from "./todos.js";
-import { initHome, showHome } from "./home.js";
+import { initHome, showHome, refreshHome } from "./home.js";
 import { initSubscribers, showSubscribersView, backToSubscribers, refreshSubscribers } from "./subscribers.js";
 import { plainHeading, STALE_DAYS, fuzzyScore, escapeHtml, formatUpdated, isStale, topicValues, filterByTopic, sortResults, pipelineTabs, vocPriority, vocVisible , vocBuild, vocType, vocValue, vocMoney, vocShown, updateErrorText, vocDaysLeft, VOC_TYPES, NAV_KEYS, pipelineBadgeCount, planSearch, synonymAlts, compSections, compTabCount, compName, competitorLine, watchReady, pipelineStatusLine, outputLabel, showUpdate, queuePrompt, showName, proofBuild, proofGapLine, proofTag, PROOF_LABELS, PROOF_TIERS, packView, packPill, packHint, launchGuard, recentSkills, suggestUpdatePrompt, suggestNewPrompt, packConfirm, packSwitchable, packInstallable } from "./lib.js";
 
@@ -2587,8 +2587,13 @@ window.addEventListener("DOMContentLoaded", async () => {
     if (!pipelineView.classList.contains("hidden")) trackRefresh(recheckPipeline()); // header Refresh also rechecks Market Intel
     else preloadPipeline(); // and the sidebar badge, which otherwise waits for the hourly reload
     trackRefresh(refreshSubscribers(!subscribersView.classList.contains("hidden")));
-    if (!document.querySelector("#onedrive-view").classList.contains("hidden")) trackRefresh(refreshOneDrive({ manual: true })); // and re-checks OneDrive
-    if (!document.querySelector("#doctor-view").classList.contains("hidden")) trackRefresh(Promise.resolve(refreshDoctor())); // header Refresh re-runs the Doctor
+    // Every Home "Start here" source refreshes from any page: OneDrive (toast only when its page is open), update, Doctor, counts, reminders.
+    trackRefresh(refreshOneDrive({ manual: !document.querySelector("#onedrive-view").classList.contains("hidden") }));
+    trackRefresh(checkForAppUpdate());
+    trackRefresh(Promise.resolve(refreshDoctor()));
+    trackRefresh(refreshRawBadge().catch(() => {}));
+    trackRefresh(refreshInboxBadge().catch(() => {}));
+    trackRefresh(refreshHome());
     trackRefresh(invoke("refresh_plugin_drift").then(renderSkillsBadge));
     trackRefresh(renderLinkHealth()); // reads the wikis folder directly, so it also updates the tab's count badge
   });

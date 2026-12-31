@@ -248,6 +248,11 @@ export function showHome(restore = false) {
   input().focus();
 }
 
+// Header Refresh on any page: re-reads the Home sources that Start here and Setup health draw from (reminders, cleanup age, feeds).
+export function refreshHome() {
+  return Promise.all([renderWork(), loadHealth(), renderWikis(), renderSkills()]);
+}
+
 export function initHome(deps) {
   api = deps;
   $("#home-wikis").addEventListener("click", (e) => {
