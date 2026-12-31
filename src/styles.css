@@ -297,7 +297,7 @@ body {
 }
 
 .filter-field select {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-base);
   text-transform: none;
   letter-spacing: 0;
   font-weight: 400;
@@ -314,7 +314,7 @@ body {
   align-items: center;
   gap: 0.5em;
   margin-top: 0.4em;
-  font-size: var(--fs-lg);
+  font-size: var(--fs-base);
   font-weight: 400;
   text-transform: none;
   letter-spacing: 0;
@@ -386,10 +386,11 @@ body {
 
 .backlinks h3 {
   margin: 0 0 0.5em;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--faint);
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  font-weight: 600;
 }
 
 .backlinks a {
@@ -482,11 +483,11 @@ body {
 
 .results-heading {
   padding: 0.6em 1.2em 0.2em;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--faint);
+  letter-spacing: 0.07em;
+  color: var(--muted);
 }
 
 .result {
@@ -573,6 +574,7 @@ button:hover {
   letter-spacing: 0.07em;
   color: var(--muted);
   padding: 1.1em 0 0.4em;
+  font-weight: 600;
 }
 
 .settings-group-label:first-child {
@@ -1237,6 +1239,7 @@ body.refreshing main > section:not(.hidden) { opacity: 0.5; transition: opacity 
 }
 .modal h3 {
   margin: 0 0 0.8em;
+  font-size: var(--fs-lg);
 }
 .modal-field {
   display: block;
@@ -1636,7 +1639,7 @@ label.transcripts-toggle {
 .sb-note { font-size: var(--fs-sm); color: var(--muted); margin: 0 0 0.7em; }
 .sb-over { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.6em; margin-bottom: 0.9em; }
 .sb-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); padding: 0.6em 0.7em; min-width: 0; }
-.sb-card h3 { margin: 0 0 0.4em; font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.sb-card h3 { margin: 0 0 0.4em; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.07em; }
 /* Fixed height keeps the cards compact however many values a card has (17 industries today). */
 .sb-bars { height: 8.6em; overflow-y: auto; }
 .sb-bar { width: 100%; border: 0; background: none; box-shadow: none; color: inherit; padding: 0.15em 0.3em; text-align: left; cursor: pointer; border-radius: var(--r-xs); font: inherit; font-size: var(--fs-xs); display: grid; grid-template-columns: minmax(0, 1.4fr) 1fr 2.4em; gap: 0.4em; align-items: center; }
@@ -1692,7 +1695,7 @@ label.transcripts-toggle {
 }
 
 .sb-multi summary {
-  font-size: var(--fs-lg);
+  font-size: var(--fs-base);
   font-weight: 400;
   text-transform: none;
   letter-spacing: 0;
@@ -1716,7 +1719,7 @@ label.transcripts-toggle {
   border: 1px solid var(--line-strong);
   border-radius: var(--r-sm);
   box-shadow: var(--shadow-md);
-  font-size: var(--fs-lg);
+  font-size: var(--fs-base);
   font-weight: 400;
   text-transform: none;
   letter-spacing: 0;
@@ -1954,12 +1957,12 @@ select,
 .search-inputs > .topbar-btn, .sb-search > .topbar-btn { font-size: var(--fs-base); }
 
 /* Home: search everything. Results replace the rest of Home while the box has text. */
-.home-h { margin: 0 0 10px; font-size: var(--fs-lg); }
+.home-h { margin: 0 0 10px; font-size: var(--fs-base); font-weight: 600; color: var(--text-strong); } /* Home section title; the small card label is .home-gl */
 #home-search { width: 100%; }
 .home-results, #home-body { margin-top: 10px; }
 .home-grp { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); margin-bottom: 10px; overflow: hidden; }
 .home-gh { display: flex; align-items: center; gap: 0.6em; padding: 8px 12px; background: var(--inset); border-bottom: 1px solid var(--line); }
-.home-gl { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+.home-gl { font-size: var(--fs-xs); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); } /* the app-wide small label, see .settings-group-label */
 .home-gh .linklike { margin-left: auto; font-size: var(--fs-sm); }
 .home-row { display: flex; align-items: center; gap: 0.8em; padding: 8px 12px; border-bottom: 1px solid var(--line-soft); }
 .home-row:last-child { border-bottom: none; }
@@ -1973,7 +1976,7 @@ select,
 
 .home-h2 { margin-top: 24px; }
 .home-att { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
-.home-att-t { font-size: var(--fs-sm); color: var(--text-strong); flex: 1 1 260px; }
+.home-att-t { font-size: var(--fs-base); color: var(--text-strong); flex: 1 1 260px; }
 .home-att-b { display: flex; gap: 8px; }
 #releases-view .od-back { display: inline-block; margin: 4px 0 8px; }
 .home-feed .home-grp { margin-top: 10px; }

@@ -1,1 +1,1 @@
-The Refresh button now updates everything under Start here on Home, from any page. Before, items like Doctor findings could stay stale until you opened their page.
+Text sizes are more consistent across the app: section labels share one style, and the Filter drawer, multi-select lists and dialog titles match the text around them. Home's headings and Start here text are also body size.

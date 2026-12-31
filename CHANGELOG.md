@@ -2,6 +2,13 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 1.1.3
+
+- **Why:** Home mixed text sizes (section headings 1.15em, card titles 0.75em uppercase, Start here text 0.85em), and a UI audit found the same drift app-wide: seven small-label styles and a few controls larger than their neighbors.
+- **What:** (1) `styles.css`: one small-label style (0.75em, 600, uppercase, 0.07em, muted) for `.settings-group-label`, `.results-heading`, `.backlinks h3`, `.sb-card h3`, `.pl-sec` and Home's `.home-gl`; Home section headings `.home-h` and Start here text `.home-att-t` are body size. (2) `.modal h3` was the browser default 1.17em, now `--fs-lg`. (3) `.filter-field select`, `.filter-sort label`, `.sb-multi summary` and `.sb-multi-list` were `--fs-lg` next to base-size inputs, now `--fs-base`.
+- **Deferred (BACKLOG TD-64 to TD-66):** body text mostly small, split modal styles, radius values and light-only tokens.
+- **Not verified:** how any page looks (`render_check.mjs` and `npm test` only); dark mode; the `.results-heading` color changed from faint to muted, so check Search results in both themes.
+
 ## 1.1.2
 
 - **Why:** after fixing the template drift on disk, the Hub's Home page still showed it: header Refresh re-ran the Doctor only while the Doctor page was open, so Home's Start here card and the ☰ dot kept the launch-time scan until the hourly timer. The same gap hit OneDrive (re-checked only on its own page), the update check, the inbox/raw counts and the reminders count.
