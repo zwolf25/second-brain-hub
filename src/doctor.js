@@ -3,7 +3,7 @@
 import { escapeHtml, checkStateWord, doctorSummary, doctorDetails } from "./lib.js";
 import { onedriveWorst, onedriveLine, showOneDriveView } from "./onedrive.js";
 
-let invoke, toast, showView, syncMenuDot, openClaude, getVersion, openLinkHealth;
+let invoke, toast, showView, syncMenuDot, openClaude, getVersion, openLinkHealth, openSettings;
 let report = null;
 let running = false;
 const view = () => document.querySelector("#doctor-view");
@@ -80,6 +80,7 @@ function syncTag() {
 async function runFix(a, btn) {
   if (!a) return;
   if (a.kind === "claude") return openClaude(a.arg);
+  if (a.kind === "page" && a.arg.startsWith("settings:")) return openSettings(a.arg.slice(9));
   if (a.kind === "page") return a.arg === "onedrive" ? showOneDriveView("doctor") : showView(a.arg);
   btn.disabled = true;
   btn.textContent = "Working…";
@@ -113,7 +114,7 @@ export function showDoctorView() {
 }
 
 export function initDoctor(deps) {
-  ({ invoke, toast, showView, syncMenuDot, openClaude, getVersion, openLinkHealth } = deps);
+  ({ invoke, toast, showView, syncMenuDot, openClaude, getVersion, openLinkHealth, openSettings } = deps);
   document.querySelector("#doctor-badge").addEventListener("click", showDoctorView);
   document.addEventListener("onedrive-changed", () => { renderOd(); syncTag(); });
   document.querySelector("#doctor-open-btn")?.addEventListener("click", showDoctorView);

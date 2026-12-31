@@ -33,7 +33,7 @@ const stub = () => {
     get_families: [], get_synonyms: [], search_vault: [], recent_wikis: { items: [], new_count: 0 }, todos_info: { shared: true, path: "/db" }, get_transcripts: [], get_transcript_series: [],
     get_transcript_categories: [], get_plugin_drift: [], get_raw_count: 0, get_inbox_count: 0, get_shared_raw_count: 0,
     get_voc_ready: 0, list_subscribers: [], audit_count: 0, get_index_status: { docs: 0, indexing: false, last_indexed: null },
-    get_vault_graph: { nodes: [], edges: [] }, todos_list: [], get_cleanup_age: 30, get_autostart: false, get_doctor_share: true, is_default_md_handler: true,
+    get_vault_graph: { nodes: [], edges: [] }, todos_list: [], get_cleanup_age: 30, get_autostart: false, notify_status: { state: "allowed", detail: "" }, notify_take_target: null, notify_prefs_get: { master: true, categories: {}, quiet: null }, get_doctor_share: true, is_default_md_handler: true,
   };
   answers.run_doctor = { worst: "ok", checked_at: 1, platform: "macos", checks: [], findings: [] };
   answers.get_link_health = { broken: [{ source: "a", targets: ["x"] }], orphans: [] };

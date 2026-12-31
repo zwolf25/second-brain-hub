@@ -620,6 +620,26 @@ button:hover {
   overflow-wrap: anywhere;
 }
 
+.settings-tabs { padding: 0 1.4em; margin-top: 0.4em; flex: none; }
+
+.settings-list .stab-hidden { display: none; }
+
+/* Compact one-line rows (Notifications tab): label and trigger on the left, the control on the right. */
+.nrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.2em;
+  padding: 0.5em 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.settings-foot {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  padding: 0.8em 0 0;
+}
+
 /* Skills view */
 .skills-search-row {
   padding: 0.9em 1em 0;

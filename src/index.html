@@ -41,9 +41,11 @@
       <!-- Settings: shown until a valid vault folder is configured, and
            reopened later by the ⚙ button to adjust any of the three paths -->
       <section id="onboarding" class="settings-view hidden">
+        <div class="pl-tabs settings-tabs" role="tablist" aria-label="Settings">
+          <button class="pl-tab on" role="tab" data-stab="folders">Folders</button><button class="pl-tab" role="tab" data-stab="transcripts">Transcripts</button><button class="pl-tab" role="tab" data-stab="notifications">Notifications</button><button class="pl-tab" role="tab" data-stab="app">App and support</button>
+        </div>
         <ul class="settings-list">
-          <li class="settings-group-label">Folders</li>
-          <li class="setting-row">
+          <li data-stab="folders" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Wikis <span class="setting-req">(required)</span></span>
               <span id="vault-status-msg" class="setting-value muted"></span>
@@ -53,7 +55,7 @@
               <button id="browse-vault-folder" class="topbar-btn">Browse for folder…</button>
             </div>
           </li>
-          <li class="setting-row">
+          <li data-stab="folders" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Raw notes <span class="setting-opt">(optional)</span></span>
               <span id="raw-status-msg" class="setting-value muted"></span>
@@ -63,7 +65,7 @@
               <button id="browse-raw-folder" class="topbar-btn">Browse for folder…</button>
             </div>
           </li>
-          <li class="setting-row">
+          <li data-stab="folders" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Inbox <span class="setting-opt">(optional)</span></span>
               <span id="inbox-status-msg" class="setting-value muted"></span>
@@ -73,7 +75,7 @@
               <button id="browse-inbox-folder" class="topbar-btn">Browse for folder…</button>
             </div>
           </li>
-          <li class="setting-row">
+          <li data-stab="folders" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Shared vault raw notes <span class="setting-opt">(optional)</span></span>
               <span id="shared-raw-status-msg" class="setting-value muted"></span>
@@ -84,8 +86,7 @@
             </div>
           </li>
 
-          <li class="settings-group-label">Transcripts</li>
-          <li class="setting-row">
+          <li data-stab="transcripts" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Teams transcripts folder <span class="setting-opt">(optional)</span></span>
               <span id="transcripts-status-msg" class="setting-value muted"></span>
@@ -96,24 +97,78 @@
               <button id="stop-transcripts-btn" class="topbar-btn hidden" title="Stops watching; converted files stay">Stop syncing</button>
             </div>
           </li>
-          <li class="setting-row">
-            <div class="setting-row-main">
-              <span class="setting-label">Start at login</span>
-              <span class="setting-value">Keeps converting new transcripts without opening the Hub yourself</span>
-            </div>
-            <input id="autostart-toggle" type="checkbox" />
-          </li>
-          <li class="setting-row" id="auto-rules-anchor">
+          <li data-stab="transcripts" class="setting-row" id="auto-rules-anchor">
             <div class="setting-row-main">
               <span class="setting-label">Auto rules</span>
               <span class="setting-value">Rules run inside the Hub after every scan, with no scheduled Claude task. A move rule relocates converted transcripts of chosen categories to a folder (first matching move rule wins). An Add to Second Brain rule writes a short note in your raw folder that points at the transcript; /wiki-builder reads it when you run it. A Flag for VoC rule marks matching transcripts as ready, and nothing is processed until you click Process.</span>
             </div>
             <div class="setting-row-actions"><button id="add-rule-btn" class="topbar-btn">Add rule</button></div>
           </li>
-          <li id="auto-rules-list" class="auto-rules-list"></li>
+          <li data-stab="transcripts" id="auto-rules-list" class="auto-rules-list"></li>
 
-          <li class="settings-group-label">Default app</li>
-          <li class="setting-row">
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">Show notifications</span> <span class="setting-value">Counts only, never names</span></span>
+            <input type="checkbox" id="notify-master" class="notify-input" />
+          </li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">System permission</span> <span class="setting-value"><span id="notify-status-msg">Checking…</span></span></span>
+            <div class="setting-row-actions"><button id="notify-allow" class="topbar-btn hidden">Allow</button><button id="notify-open-os" class="topbar-btn hidden">Open system settings</button><button id="notify-test" class="topbar-btn">Send test</button></div>
+          </li>
+          <li class="nrow" data-stab="notifications" id="notify-autostart-hint">
+            <span><span class="setting-label">Hub must be running</span> <span class="setting-value">Turn on Start at login to keep banners coming</span></span>
+            <button id="notify-autostart-btn" class="topbar-btn">Turn on</button>
+          </li>
+          <li class="settings-group-label" data-stab="notifications">Your work</li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">New inbox items</span> <span class="setting-value">files land in your inbox</span></span>
+            <input type="checkbox" class="notify-cat notify-input" data-cat="inbox" />
+          </li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">Todo reminders</span> <span class="setting-value">a reminder comes due</span></span>
+            <input type="checkbox" class="notify-cat notify-input" data-cat="todo" />
+          </li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">Raw notes backlog</span> <span class="setting-value">10 or more waiting (off by default)</span></span>
+            <input type="checkbox" class="notify-cat notify-input" data-cat="raw" />
+          </li>
+          <li class="settings-group-label" data-stab="notifications">Setup and upkeep</li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">Doctor findings</span> <span class="setting-value">a new setup issue</span></span>
+            <input type="checkbox" class="notify-cat notify-input" data-cat="doctor" />
+          </li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">Skill plugins behind</span> <span class="setting-value">a plugin falls behind</span></span>
+            <input type="checkbox" class="notify-cat notify-input" data-cat="plugins" />
+          </li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">Wiki cleanup</span> <span class="setting-value">overdue past 28 days</span></span>
+            <input type="checkbox" class="notify-cat notify-input" data-cat="cleanup" />
+          </li>
+          <li class="settings-group-label" data-stab="notifications">System</li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">OneDrive problems</span> <span class="setting-value">sync turns red</span></span>
+            <input type="checkbox" class="notify-cat notify-input" data-cat="onedrive" />
+          </li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">Hub updates</span> <span class="setting-value">a new version is ready</span></span>
+            <input type="checkbox" class="notify-cat notify-input" data-cat="update" />
+          </li>
+          <li class="settings-group-label" data-stab="notifications">Quiet hours</li>
+          <li class="nrow" data-stab="notifications">
+            <span><span class="setting-label">Hold banners</span> <span class="setting-value">one summary when it ends</span></span>
+            <div class="setting-row-actions"><select id="notify-quiet-start" class="notify-hour notify-input"></select> to <select id="notify-quiet-end" class="notify-hour notify-input"></select><input type="checkbox" id="notify-quiet" class="notify-input" /></div>
+          </li>
+          <li class="settings-foot" data-stab="notifications">Banners only show while the Hub is running. If one reads just “Notification”, macOS is hiding previews (System Settings &gt; Notifications).</li>
+
+          <li class="settings-group-label" data-stab="app">App</li>
+          <li data-stab="app" class="setting-row">
+            <div class="setting-row-main">
+              <span class="setting-label">Start at login</span>
+              <span class="setting-value">Keeps the Hub running so transcripts convert and notifications arrive</span>
+            </div>
+            <input id="autostart-toggle" type="checkbox" />
+          </li>
+          <li data-stab="app" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Markdown (.md) files</span>
               <span id="default-handler-status-msg" class="setting-value muted"></span>
@@ -123,37 +178,36 @@
               <button id="open-os-default-settings-btn" class="topbar-btn hidden">Open Settings…</button>
             </div>
           </li>
-
-          <li class="settings-group-label">Diagnostics</li>
-          <li class="setting-row">
+          <li class="settings-group-label" data-stab="app">Support and updates</li>
+          <li data-stab="app" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Logs</span>
               <span class="setting-value">Export a support bundle for troubleshooting</span>
             </div>
             <button id="export-logs-btn" class="topbar-btn">Export Logs</button>
           </li>
-          <li class="setting-row">
+          <li data-stab="app" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Share setup status</span>
               <span class="setting-value muted">The Hub shares its version and your Doctor status (no file names or contents) with the Second Brain owner so they can help. Turn off in Settings.</span>
             </div>
             <input id="doctor-share-toggle" type="checkbox" />
           </li>
-          <li class="setting-row">
+          <li data-stab="app" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Setup check</span>
               <span class="setting-value muted">Checks Claude, plugins, hooks and your vault. Worth running once after setup.</span>
             </div>
             <button id="doctor-open-btn" class="topbar-btn">Open Doctor</button>
           </li>
-          <li class="setting-row">
+          <li data-stab="app" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">OneDrive sync</span>
               <span class="setting-value" id="onedrive-setting-value">Checking…</span>
             </div>
             <button id="onedrive-setting-btn" class="topbar-btn">View details</button>
           </li>
-          <li class="setting-row">
+          <li data-stab="app" class="setting-row">
             <div class="setting-row-main">
               <span class="setting-label">Version</span>
               <span class="setting-value" id="app-version-value">—</span>

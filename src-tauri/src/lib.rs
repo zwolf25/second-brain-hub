@@ -9,6 +9,8 @@ mod frontmatter;
 mod graph;
 mod index;
 mod logging;
+mod dispatch;
+mod os_notify;
 mod onedrive;
 mod packs;
 mod pipeline;
@@ -108,7 +110,7 @@ fn show_main(app: &AppHandle) {
 /// Tray icon only while "Start at login" is on: closing the window then hides it, so the transcripts
 /// watcher, auto rules and log queue keep running. Off: no tray, closing the window quits as before.
 fn sync_tray(app: &AppHandle, on: bool) -> tauri::Result<()> {
-    use tauri::{menu::{Menu, MenuItem}, tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}};
+    use tauri::{tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}};
     if !on {
         app.remove_tray_by_id("hub");
         return Ok(());
@@ -116,10 +118,7 @@ fn sync_tray(app: &AppHandle, on: bool) -> tauri::Result<()> {
     if app.tray_by_id("hub").is_some() {
         return Ok(());
     }
-    let menu = Menu::with_items(
-        app,
-        &[&MenuItem::with_id(app, "open", "Open Second Brain Hub", true, None::<&str>)?, &MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?],
-    )?;
+    let menu = tray_menu(app)?;
     let mut b = TrayIconBuilder::with_id("hub")
         .tooltip("Second Brain Hub")
         .menu(&menu)
@@ -127,7 +126,9 @@ fn sync_tray(app: &AppHandle, on: bool) -> tauri::Result<()> {
         .on_menu_event(|app, e| match e.id.as_ref() {
             "open" => show_main(app),
             "quit" => app.exit(0),
-            _ => {}
+            "seen" => dispatch::clear_unseen(),
+            "settings" => go_to(app, "settings:notifications"),
+            id => { if let Some(t) = id.strip_prefix("go:") { go_to(app, t); } }
         })
         .on_tray_icon_event(|t, e| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
@@ -144,10 +145,54 @@ fn sync_tray(app: &AppHandle, on: bool) -> tauri::Result<()> {
         b = b.icon(i.clone());
     }
     b.build(app)?;
-    if TRAY_ALERT.load(std::sync::atomic::Ordering::SeqCst) {
-        set_tray_icon(app, true);
-    }
+    refresh_tray(app);
     Ok(())
+}
+
+/// Native tray menu: what is new since the user last looked (one row per page), then the fixed items.
+fn tray_menu(app: &AppHandle) -> tauri::Result<tauri::menu::Menu<tauri::Wry>> {
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+    let rows = tray_rows();
+    let menu = Menu::new(app)?;
+    if rows.is_empty() {
+        menu.append(&MenuItem::with_id(app, "none", "Nothing new", false, None::<&str>)?)?;
+    } else {
+        menu.append(&MenuItem::with_id(app, "hdr", "New since you last looked", false, None::<&str>)?)?;
+        for c in &rows {
+            menu.append(&MenuItem::with_id(app, format!("go:{}", c.target()), c.label(), true, None::<&str>)?)?;
+        }
+    }
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&MenuItem::with_id(app, "open", "Open Second Brain Hub", true, None::<&str>)?)?;
+    if !rows.is_empty() { menu.append(&MenuItem::with_id(app, "seen", "Mark all as seen", true, None::<&str>)?)?; }
+    menu.append(&MenuItem::with_id(app, "settings", "Notification settings…", true, None::<&str>)?)?;
+    menu.append(&PredefinedMenuItem::separator(app)?)?;
+    menu.append(&MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?)?;
+    Ok(menu)
+}
+
+/// Unseen categories plus OneDrive while it is red (that one stays until it recovers).
+fn tray_rows() -> Vec<dispatch::Category> {
+    let mut rows = dispatch::unseen();
+    if TRAY_ALERT.load(std::sync::atomic::Ordering::SeqCst) && !rows.contains(&dispatch::Category::Onedrive) { rows.push(dispatch::Category::Onedrive); }
+    rows
+}
+
+/// Rebuilds the tray menu, tooltip and dot from the current state. No tray: nothing to do.
+pub fn refresh_tray(app: &AppHandle) {
+    let Some(t) = app.tray_by_id("hub") else { return };
+    let rows = tray_rows();
+    if let Ok(m) = tray_menu(app) { let _ = t.set_menu(Some(m)); }
+    let tip = if rows.is_empty() { "Second Brain Hub".to_string() } else { format!("Second Brain Hub: new in {}", rows.iter().map(|c| c.label()).collect::<Vec<_>>().join(", ")) };
+    let _ = t.set_tooltip(Some(tip));
+    set_tray_icon(app, !rows.is_empty());
+}
+
+/// Tray menu pick: bring the Hub forward and open that page (setting seen clears the dot via focus).
+fn go_to(app: &AppHandle, target: &str) {
+    if let Some(t) = ["home", "doctor", "todos", "onedrive"].into_iter().find(|t| *t == target) { dispatch::set_target(t); }
+    show_main(app);
+    let _ = app.emit("notice-goto", target);
 }
 
 /// True while a red OneDrive problem is open; a tray rebuilt in that state starts with the badge.
@@ -235,6 +280,7 @@ fn recount_raw(app: &AppHandle) {
     let count = raw_path.map(|p| counts::count_unprocessed_raw(&p));
     tracing::info!("raw count: {count:?}");
     *state.raw_count.lock_recover() = count;
+    if let Some(n) = count { dispatch::submit(dispatch::Category::Raw, dispatch::Obs::Threshold(n as i64, dispatch::RAW_BACKLOG)); }
     let _ = app.emit("raw-count-status", count);
 }
 
@@ -244,6 +290,7 @@ fn recount_inbox(app: &AppHandle) {
     let count = inbox_path.map(|p| counts::count_inbox_items(&p));
     tracing::info!("inbox count: {count:?}");
     *state.inbox_count.lock_recover() = count;
+    if let Some(n) = count { dispatch::submit(dispatch::Category::Inbox, dispatch::Obs::Count(n as i64)); }
     let _ = app.emit("inbox-count-status", count);
 }
 
@@ -492,6 +539,7 @@ fn check_plugin_drift(app: &AppHandle) {
     let installed_path = home.join(".claude/plugins/installed_plugins.json");
     let drift = plugins::check_drift(root, &installed_path, &home.join(".claude/settings.json"));
     tracing::info!("plugin drift: {} plugin(s) behind", drift.len());
+    dispatch::submit(dispatch::Category::Plugins, dispatch::Obs::Set(drift.iter().map(|d| d.key.clone()).collect()));
     *state.plugin_drift.lock_recover() = drift;
 }
 
@@ -792,6 +840,87 @@ fn get_autostart(app: AppHandle) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)
 }
 
+/// Notification permission as the OS reports it (Settings shows it live).
+#[tauri::command]
+fn notify_status(app: AppHandle) -> os_notify::NotifyStatus {
+    os_notify::status(&app)
+}
+
+/// Asks the OS for notification permission; first use shows the system prompt.
+#[tauri::command]
+fn notify_request(app: AppHandle) -> Result<os_notify::NotifyStatus, String> {
+    os_notify::request(&app)
+}
+
+/// Sends one real banner and returns the OS result, so a silent failure becomes visible.
+#[tauri::command]
+fn notify_test(app: AppHandle) -> Result<(), String> {
+    if os_notify::status(&app).state == "not_asked" {
+        os_notify::request(&app)?;
+    }
+    // Delayed so the user can leave the Hub: the OS hides banners for the frontmost app.
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(5));
+        match os_notify::send(&app, "Second Brain Hub", "Notifications are working.") {
+            Ok(()) => tracing::info!("test notification handed to the OS"),
+            Err(e) => tracing::warn!("test notification failed: {e}"),
+        }
+    });
+    Ok(())
+}
+
+#[tauri::command]
+fn notify_take_target() -> Option<&'static str> {
+    dispatch::take_target()
+}
+
+#[tauri::command]
+fn notify_prefs_get() -> dispatch::Prefs {
+    dispatch::prefs()
+}
+
+#[tauri::command]
+fn notify_prefs_set(prefs: dispatch::Prefs) {
+    dispatch::set_prefs(prefs);
+}
+
+/// Minutes east of UTC from the window, so quiet hours follow the user's clock.
+#[tauri::command]
+fn notify_set_tz(minutes: i32) {
+    dispatch::set_tz_offset(minutes);
+}
+
+/// Background checks that have no file watcher: cleanup age (hourly), plugin drift (hourly), a Doctor run
+/// (daily, skipped when one ran in the last day) and the Hub update (6-hourly).
+fn spawn_notification_ticks(app: AppHandle) {
+    let a = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(3600));
+        check_plugin_drift(&a);
+        let stamp = a.state::<Arc<AppState>>().config.lock_recover().raw_path.as_deref().and_then(|r| r.parent()).map(|p| p.join("logs/wiki-cleanup-last-run.txt"));
+        if let Some(age) = stamp.and_then(|s| cleanup_age_days(&s, chrono_today_days())) {
+            dispatch::submit(dispatch::Category::Cleanup, dispatch::Obs::Age(age));
+        }
+    });
+    let a = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(90));
+        let fresh = std::fs::metadata(a.state::<Arc<AppState>>().transcripts_dir.join(audit::DOCTOR_STATUS))
+            .and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).is_some_and(|e| e.as_secs() < 86400);
+        if !fresh && dispatch::prefs().enabled(dispatch::Category::Doctor) { doctor_check(&a); }
+        std::thread::sleep(std::time::Duration::from_secs(86400 - 90));
+    });
+    std::thread::spawn(move || {
+        use tauri_plugin_updater::UpdaterExt;
+        std::thread::sleep(std::time::Duration::from_secs(60));
+        loop {
+            let version = app.updater().ok().and_then(|u| tauri::async_runtime::block_on(u.check()).ok().flatten()).map(|u| u.version);
+            dispatch::submit(dispatch::Category::Update, dispatch::Obs::Set(version.into_iter().collect()));
+            std::thread::sleep(std::time::Duration::from_secs(6 * 3600));
+        }
+    });
+}
+
 /// Start at login so the transcripts watcher keeps running. Off unless the user turns it on.
 #[tauri::command]
 fn set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
@@ -843,7 +972,7 @@ fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
 }
 
 /// Wiki-cleanup freshness for Doctor: green under 28 days, yellow at 28+ or when no run is recorded.
-const CLEANUP_DUE_DAYS: i64 = 28;
+const CLEANUP_DUE_DAYS: i64 = dispatch::CLEANUP_DUE_DAYS;
 fn cleanup_check(age: Option<i64>) -> (doctor::Check, Option<doctor::Finding>) {
     let due = age.is_none_or(|d| d >= CLEANUP_DUE_DAYS);
     let label = match age { Some(d) if !due => format!("Wiki cleanup: last run {d} days ago"), _ => "Wiki cleanup".into() };
@@ -883,29 +1012,13 @@ fn onedrive_check(app: &AppHandle) -> onedrive::Status {
         (cfg.vault_path, cfg.inbox_path)
     };
     let status = onedrive::probe(vault.as_deref(), inbox.as_deref());
-    if let Some(t) = app.tray_by_id("hub") {
-        let tip = if status.worst == "ok" { "Second Brain Hub" } else { "Second Brain Hub: OneDrive needs attention" };
-        let _ = t.set_tooltip(Some(tip));
-    }
     let alert = status.worst == "red";
     if TRAY_ALERT.swap(alert, std::sync::atomic::Ordering::SeqCst) != alert {
-        set_tray_icon(app, alert);
+        refresh_tray(app);
     }
     let _ = app.emit("onedrive-status", &status);
-    if red_episode_starts(&OD_WAS_RED, status.worst) {
-        use tauri_plugin_notification::NotificationExt;
-        let _ = app.notification().builder().title("OneDrive needs attention").body("Open the Second Brain Hub for the fix steps.").show();
-    }
+    dispatch::submit(dispatch::Category::Onedrive, dispatch::Obs::Set(if status.worst == "red" { vec!["red".into()] } else { vec![] }));
     status
-}
-
-static OD_WAS_RED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-/// True once per red episode: the check that turns red notifies, later red checks stay quiet until it recovers.
-fn red_episode_starts(was_red: &std::sync::atomic::AtomicBool, worst: &str) -> bool {
-    use std::sync::atomic::Ordering::SeqCst;
-    let red = worst == "red";
-    was_red.swap(red, SeqCst) != red && red
 }
 
 /// Doctor page: the vault script's findings plus Hub-native probes (OneDrive, vault path, search index, Todos).
@@ -951,6 +1064,12 @@ fn doctor_check(app: &AppHandle) -> doctor::Report {
             detail: "The Todos list works, but Claude can't read or add to it yet.".into(), steps: vec!["Press Set up Todos.".into()],
             actions: vec![doctor::Action { kind: "todos_setup", label: "Set up Todos".into(), arg: String::new() }, doctor::Action { kind: "page", label: "Open Todos".into(), arg: "todos".into() }] }); }
     }
+    let ns = os_notify::status(app);
+    checks.push(Check { group: "Hub".into(), label: "Notifications can reach you".into(), state: if ns.state == "denied" { "y" } else { "g" } });
+    if ns.state == "denied" { native.push(Finding { id: "notifications".into(), group: "Hub".into(), severity: "yellow", title: "Hub notifications are turned off".into(),
+        detail: "The system is blocking banners from the Hub, so reminders and alerts only show inside the app.".into(),
+        steps: vec!["Open system notification settings and allow Second Brain Hub.".into()],
+        actions: vec![doctor::Action { kind: "page", label: "Open Settings".into(), arg: "settings:notifications".into() }] }); }
     // Only users with a raw folder have a cleanup stamp location (same rule as get_cleanup_age).
     let cleanup_stamp = state.config.lock_recover().raw_path.as_deref().and_then(|r| r.parent()).map(|p| p.join("logs/wiki-cleanup-last-run.txt"));
     if let Some(stamp) = cleanup_stamp {
@@ -962,6 +1081,8 @@ fn doctor_check(app: &AppHandle) -> doctor::Report {
     let mut codes: Vec<&str> = report.findings.iter().filter(|f| f.severity != "info").map(|f| f.id.split(':').next().unwrap_or("")).collect();
     codes.sort_unstable();
     codes.dedup();
+    // OneDrive, cleanup and notifications have their own channel or are not worth a banner.
+    dispatch::submit(dispatch::Category::Doctor, dispatch::Obs::Set(codes.iter().filter(|c| !matches!(**c, "onedrive" | "cleanup" | "notifications")).map(|c| c.to_string()).collect()));
     let _ = std::fs::write(state.transcripts_dir.join(audit::DOCTOR_STATUS), serde_json::json!({ "worst": report.worst, "codes": codes }).to_string());
     sync_usage(app);
     report
@@ -1187,7 +1308,6 @@ async fn todos_setup_run(app: tauri::AppHandle, replace: Option<bool>) -> Result
 /// Fires due reminders as OS notifications. Skipped on the shared aiwork file, where Telegram delivers them,
 /// and when no todos file exists yet, so users who never open Todos don't get a database created.
 fn spawn_todo_reminders(app: tauri::AppHandle) {
-    use tauri_plugin_notification::NotificationExt;
     std::thread::spawn(move || loop {
         std::thread::sleep(std::time::Duration::from_secs(30));
         let Ok(dir) = app.path().app_data_dir() else { continue };
@@ -1199,7 +1319,7 @@ fn spawn_todo_reminders(app: tauri::AppHandle) {
             let body = t.remind_msg.clone().filter(|m| !m.is_empty()).unwrap_or_else(|| t.title.clone());
             // Mark first: a missed notification is better than one repeating every 30 seconds.
             if todos::mark_sent(&conn, &t.id).is_ok() {
-                let _ = app.notification().builder().title(format!("Todo {}: {}", t.id, t.title)).body(body).show();
+                dispatch::submit(dispatch::Category::Todo, dispatch::Obs::Reminder { title: format!("Todo {}: {}", t.id, t.title), body });
                 let _ = app.emit("todos-updated", ());
             }
         }
@@ -1360,6 +1480,9 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .on_window_event(|w, e| {
             use tauri_plugin_autostart::ManagerExt;
+            if let tauri::WindowEvent::Focused(true) = e {
+                if w.label() == "main" { dispatch::clear_unseen(); }
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = e {
                 if w.label() == "main" && w.app_handle().autolaunch().is_enabled().unwrap_or(false) {
                     api.prevent_close();
@@ -1369,7 +1492,9 @@ pub fn run() {
         })
         .setup(|app| {
             let handle = app.handle();
+            dispatch::init(handle);
             spawn_todo_reminders(handle.clone());
+            spawn_notification_ticks(handle.clone());
             if let Some(home) = config::dirs_home() {
                 let _ = audit::write_hub_info(&home, &handle.package_info().version.to_string()); // best effort: the usage hook just omits the field
             }
@@ -1503,6 +1628,13 @@ pub fn run() {
             get_move_error,
             get_autostart,
             set_autostart,
+            notify_status,
+            notify_request,
+            notify_test,
+            notify_prefs_get,
+            notify_take_target,
+            notify_prefs_set,
+            notify_set_tz,
             add_transcripts_to_raw,
             get_voc_ready,
             dismiss_raw_stub_offer,
@@ -1600,18 +1732,5 @@ mod lock_tests {
         .join();
         assert!(m.lock().is_err(), "mutex should be poisoned");
         assert_eq!(*m.lock_recover(), 1);
-    }
-}
-
-#[cfg(test)]
-mod od_notify_tests {
-    use super::red_episode_starts;
-    use std::sync::atomic::AtomicBool;
-
-    #[test]
-    fn notifies_once_per_red_episode() {
-        let f = AtomicBool::new(false);
-        let seq: Vec<bool> = ["ok", "red", "red", "yellow", "red"].iter().map(|w| red_episode_starts(&f, w)).collect();
-        assert_eq!(seq, [false, true, false, false, true]);
     }
 }

@@ -12,7 +12,7 @@
     },
     {
       "identifier": "opener:allow-open-url",
-      "allow": [{ "url": "claude://*" }, { "url": "ms-settings:*" }, { "url": "https://*.salesforce.com/*" }, { "url": "https://*.force.com/*" }]
+      "allow": [{ "url": "claude://*" }, { "url": "ms-settings:*" }, { "url": "x-apple.systempreferences:*" }, { "url": "https://*.salesforce.com/*" }, { "url": "https://*.force.com/*" }]
     },
     "dialog:default",
     "notification:default",

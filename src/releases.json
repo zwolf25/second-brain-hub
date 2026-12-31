@@ -1,5 +1,10 @@
 [
  {
+  "version": "1.1.0",
+  "date": "2026-12-30",
+  "notes": "Second Brain Hub can now send banner notifications when something needs you: new inbox items, a wiki cleanup that is overdue, skill plugins that fall behind, OneDrive problems, Doctor findings, a new Hub version, and your todo reminders. Open Settings to allow notifications, send a test, switch categories on or off and set quiet hours; clicking a banner takes you to the right page. Banners only show counts, and only while the Hub is running."
+ },
+ {
   "version": "1.0.0",
   "date": "2026-12-27",
   "notes": "Second Brain Hub now opens on a Home page: a Start here list of anything that needs you (OneDrive, updates, Doctor), a search box that looks across wikis, skills, todos, transcripts, subscribers and Market Intel at once, recently updated wikis, new skills, your todos and recent transcripts, a setup health check, and the latest release notes with a list of past releases. Search is now called Wikis and holds Search, Map and Link health tabs; Doctor shows a Link health summary. Home is ⌘1 and Wikis is ⌘2."

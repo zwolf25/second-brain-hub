@@ -2838,7 +2838,10 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9df9128cbbfef73cda168416ccf7f837b62737d748333bfe9ab71c245d76613e"
 dependencies = [
+ "bitflags",
+ "block2",
  "objc2",
+ "objc2-core-location",
  "objc2-foundation",
 ]
 
@@ -3619,9 +3622,13 @@ name = "second-brain-search"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "block2",
  "core-foundation 0.10.1",
  "notify",
  "notify-debouncer-mini",
+ "objc2",
+ "objc2-foundation",
+ "objc2-user-notifications",
  "pulldown-cmark",
  "rusqlite",
  "serde",

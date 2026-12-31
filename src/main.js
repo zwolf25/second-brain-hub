@@ -158,7 +158,80 @@ autostartBox.addEventListener("change", async () => {
     autostartBox.checked = !autostartBox.checked;
     messageDialog(`${e}`, { title: "Couldn't change start at login", kind: "error" });
   }
+  loadNotifyPrefs();
 });
+
+const NOTIFY_TEXT = { allowed: "Allowed", denied: "Turned off in system settings", not_asked: "Not asked yet", unknown: "Status unavailable" };
+async function refreshNotifyStatus() {
+  const s = await invoke("notify_status");
+  document.querySelector("#notify-status-msg").textContent = NOTIFY_TEXT[s.state] + (s.detail ? `. ${s.detail}` : "");
+  document.querySelector("#notify-allow").classList.toggle("hidden", s.state !== "not_asked");
+  document.querySelector("#notify-open-os").classList.toggle("hidden", s.state !== "denied");
+}
+document.querySelector("#notify-allow").addEventListener("click", async () => {
+  try { await invoke("notify_request"); } catch (e) { messageDialog(`${e}`, { title: "Couldn't ask for permission", kind: "error" }); }
+  refreshNotifyStatus();
+});
+document.querySelector("#notify-open-os").addEventListener("click", () => {
+  const isWin = navigator.userAgent.includes("Windows");
+  openUrl(isWin ? "ms-settings:notifications" : "x-apple.systempreferences:com.apple.Notifications-Settings.extension")
+    .catch((e) => notifyError(`Couldn't open system settings:\n${e}`));
+});
+document.querySelector("#notify-test").addEventListener("click", async () => {
+  try {
+    await invoke("notify_test");
+    messageDialog("A banner is coming in about 5 seconds. Switch to another app now: macOS hides banners for the app in front. If none appears, check system notification settings and Focus.", { title: "Test notification" });
+  } catch (e) {
+    messageDialog(`${e}`, { title: "Notification failed", kind: "error" });
+  }
+  refreshNotifyStatus();
+});
+refreshNotifyStatus();
+
+// Notification preferences. Raw backlog is the only category that defaults off.
+const NOTIFY_DEFAULT_OFF = new Set(["raw"]);
+const quietSel = [document.querySelector("#notify-quiet-start"), document.querySelector("#notify-quiet-end")];
+quietSel.forEach((sel) => { for (let h = 0; h < 24; h++) sel.add(new Option(`${String(h).padStart(2, "0")}:00`, h)); });
+async function loadNotifyPrefs() {
+  const p = await invoke("notify_prefs_get");
+  document.querySelector("#notify-master").checked = p.master;
+  document.querySelectorAll(".notify-cat").forEach((b) => {
+    b.checked = p.categories[b.dataset.cat] ?? !NOTIFY_DEFAULT_OFF.has(b.dataset.cat);
+    b.disabled = !p.master;
+  });
+  const q = p.quiet ?? { start: 22, end: 7 };
+  document.querySelector("#notify-quiet").checked = !!p.quiet;
+  quietSel[0].value = q.start;
+  quietSel[1].value = q.end;
+  quietSel.forEach((s) => (s.disabled = !p.quiet || !p.master));
+  document.querySelector("#notify-quiet").disabled = !p.master;
+  // Banners only arrive while the Hub runs; Start at login is what keeps it running after the window closes.
+  const autostart = await invoke("get_autostart");
+  document.querySelector("#notify-autostart-hint").classList.toggle("hidden", autostart || !p.master);
+}
+document.querySelector("#notify-autostart-btn").addEventListener("click", async () => {
+  try {
+    await invoke("set_autostart", { on: true });
+    autostartBox.checked = true;
+  } catch (e) {
+    messageDialog(`${e}`, { title: "Couldn't change start at login", kind: "error" });
+  }
+  loadNotifyPrefs();
+});
+async function saveNotifyPrefs() {
+  const categories = {};
+  document.querySelectorAll(".notify-cat").forEach((b) => (categories[b.dataset.cat] = b.checked));
+  await invoke("notify_prefs_set", { prefs: {
+    master: document.querySelector("#notify-master").checked,
+    categories,
+    quiet: document.querySelector("#notify-quiet").checked ? { start: +quietSel[0].value, end: +quietSel[1].value } : null,
+  } });
+  invoke("notify_set_tz", { minutes: -new Date().getTimezoneOffset() });
+  loadNotifyPrefs();
+}
+document.querySelectorAll(".notify-input").forEach((el) => el.addEventListener("change", saveNotifyPrefs));
+invoke("notify_set_tz", { minutes: -new Date().getTimezoneOffset() });
+loadNotifyPrefs();
 
 stopTranscriptsBtn.addEventListener("click", async () => {
   const ok = await confirmDialog("Stop watching the transcripts folder? Converted files and the index stay on this machine, and turning it back on reuses them.", {
@@ -240,8 +313,25 @@ function syncHeader() {
   statusEl.classList.toggle("hidden", !(currentView === "search" || (currentView === "home" && indexNeedsAttention)));
 }
 
-async function showSettingsView() {
+let settingsTab = "folders";
+function selectSettingsTab(name) {
+  settingsTab = name;
+  for (const b of document.querySelectorAll(".settings-tabs .pl-tab")) {
+    const on = b.dataset.stab === name;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", String(on));
+  }
+  for (const el of document.querySelectorAll("#onboarding [data-stab]:not(.pl-tab)")) el.classList.toggle("stab-hidden", el.dataset.stab !== name);
+}
+document.querySelector(".settings-tabs").addEventListener("click", (e) => {
+  const b = e.target.closest(".pl-tab");
+  if (b) selectSettingsTab(b.dataset.stab);
+});
+
+// tab is only honoured as a string: this function is also used directly as a click listener.
+async function showSettingsView(tab) {
   showView("onboarding");
+  selectSettingsTab(typeof tab === "string" ? tab : !hasVault ? "folders" : settingsTab);
   onboardingError.textContent = "";
   vaultSection.refresh();
   rawSection.refresh();
@@ -892,7 +982,7 @@ function renderAutoRules() {
 
 // Settings hosts the rules; the Transcripts page just links there.
 document.querySelector("#transcripts-rules-btn").addEventListener("click", async () => {
-  await showSettingsView();
+  await showSettingsView("transcripts");
   document.querySelector("#auto-rules-anchor").scrollIntoView({ block: "start" });
 });
 
@@ -2274,6 +2364,21 @@ document.addEventListener("keydown", (e) => {
   go();
 });
 
+// A banner click only brings the app forward (the OS gives the plugin no click callback), so the dispatcher
+// remembers where the last banner pointed and the next window focus within 2 minutes jumps there.
+const NOTICE_VIEWS = { home: showHomeView, doctor: showDoctorView, todos: showTodosView, onedrive: showOneDriveView };
+// Tray menu pick: route straight there (the focus handler may not fire if the Hub was already in front).
+listen("notice-goto", (e) => {
+  const t = e.payload;
+  invoke("notify_take_target").catch(() => null);
+  if (t === "settings:notifications") showSettingsView("notifications");
+  else if (hasVault && NOTICE_VIEWS[t]) NOTICE_VIEWS[t]();
+});
+window.addEventListener("focus", async () => {
+  const target = await invoke("notify_take_target").catch(() => null);
+  if (hasVault && NOTICE_VIEWS[target]) NOTICE_VIEWS[target]();
+});
+
 const skillsBadge = document.querySelector("#skills-badge");
 let pluginDrift = [];
 
@@ -2418,7 +2523,7 @@ window.addEventListener("DOMContentLoaded", async () => {
   setInterval(() => checkForAppUpdate(), 60 * 60 * 1000);
   checkPluginDrift();
   initOneDrive({ invoke, listen, toast, showView, syncMenuDot, getVersion });
-  initDoctor({ invoke, toast, showView, syncMenuDot, openClaude: launchClaudeCommand, getVersion, openLinkHealth: () => { mapTab = "health"; showMapView(); } });
+  initDoctor({ invoke, toast, showView, openSettings: showSettingsView, syncMenuDot, openClaude: launchClaudeCommand, getVersion, openLinkHealth: () => { mapTab = "health"; showMapView(); } });
   document.querySelector("#pipeline-badge").addEventListener("click", showPipelineView);
   initHome({
     invoke,
