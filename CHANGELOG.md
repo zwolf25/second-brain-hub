@@ -2,6 +2,12 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 1.1.4
+
+- **Why:** two things the owner saw after updating to 1.1.3. (1) Home's What's new said "Release notes are not available." The page loads `releases.json` with `fetch("./releases.json")`, but the CSP's `connect-src` was `ipc: http://ipc.localhost` with no `'self'`, and `connect-src` overrides `default-src`, so the app blocks the same-origin fetch and `renderRelease` falls back to the empty message. Probably broken since 1.0.0 (the headless render check does not apply the Tauri CSP, so it never caught it). (2) Text weights on Home still differed: headings, card labels and row titles were 600, the Version card title was 700 (browser default), Start here text was 400.
+- **What:** `tauri.conf.json` CSP `connect-src` now starts with `'self'`. `styles.css`: `.home-t` (row titles) 400; `.od-card h3` 600 (was the 700 default; affects OneDrive and Doctor cards too).
+- **Not verified:** the CSP cause is from reading the config, not from the app's console; What's new in the real app after updating; the weights on screen; Windows.
+
 ## 1.1.3
 
 - **Why:** Home mixed text sizes (section headings 1.15em, card titles 0.75em uppercase, Start here text 0.85em), and a UI audit found the same drift app-wide: seven small-label styles and a few controls larger than their neighbors.

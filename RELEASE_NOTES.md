@@ -1,1 +1,1 @@
-Text sizes are more consistent across the app: section labels share one style, and the Filter drawer, multi-select lists and dialog titles match the text around them. Home's headings and Start here text are also body size.
+Fixes Home's What's new card, which said release notes were not available, and makes text weights on Home consistent.
