@@ -449,6 +449,7 @@ body {
   color: inherit;
   font-family: inherit;
   box-sizing: border-box;
+  white-space: nowrap;
 }
 
 .topbar-btn:hover {
@@ -1324,7 +1325,7 @@ label.transcripts-toggle {
 }
 
 .transcripts-search {
-  flex: 0 1 18em;
+  flex: 1 1 18em;
   min-width: 8em;
   margin-left: 0.75em;
 }

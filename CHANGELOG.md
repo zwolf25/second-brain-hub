@@ -2,6 +2,14 @@
 
 Per-release detail (why and how). `ARCHITECTURE.md` describes the current state; add one entry here per release (hub-release step 3). User-facing text lives in `RELEASE_NOTES.md`, which CI overwrites each release.
 
+## 1.2.3
+
+- **Why:** the user reported three visible defects after updating to 1.2.2, and asked for a wider UI review.
+- **What:** (1) `.topbar-btn` gets `white-space: nowrap`, so "Open Link health" on the Doctor page stays on one line (any button in a flex row could wrap before). (2) `.transcripts-search` is `flex: 1 1 18em` instead of `0 1 18em`, so the Transcripts search box fills the row up to the Auto rules button. (3) That button reads "Setup Auto Rules" (was "Auto rules…"). (4) Label consistency from the review: "Export Logs" is now "Export logs" and the Todos "+ Add" is "Add", matching the sentence-case labels and plain "Add" buttons elsewhere.
+- **Backlog review:** nothing else fit a patch release. Every open row needs real-use verification, a Windows tester, a new data source or a large refactor.
+- **Not done (found in the review, in BACKLOG as TD-66):** the Hub mixes "Open Settings…" (opens the OS settings, with an ellipsis) and "Open system settings"; "Setup Auto Rules" is Title Case while other labels are sentence case (kept as the user wrote it).
+- **Not verified:** no page was seen on screen; checked by `render_check`, `ui_consistency_scan` and `npm test` only.
+
 ## 1.2.2
 
 - **Why:** after 1.2.1 the owner saw that Skills' tabs did not match other pages. A second static audit looked for the same kind of gap and found three more; a fourth (Skills has no page header) was checked and dropped.

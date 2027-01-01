@@ -1,1 +1,1 @@
-Todos setup now installs the Python package it needs by itself (in its own folder, your Python is untouched). Skills uses the same underline tabs as the other pages, and buttons, filter chips and back links look the same everywhere; back links also work with the keyboard.
+Fixes the Open Link health button wrapping onto two lines on the Doctor page, widens the Transcripts search box, and renames the Transcripts button to Setup Auto Rules. A few button labels now use the same capitalization everywhere.

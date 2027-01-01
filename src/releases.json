@@ -1,5 +1,10 @@
 [
  {
+  "version": "1.2.3",
+  "date": "2026-12-31",
+  "notes": "Fixes the Open Link health button wrapping onto two lines on the Doctor page, widens the Transcripts search box, and renames the Transcripts button to Setup Auto Rules. A few button labels now use the same capitalization everywhere."
+ },
+ {
   "version": "1.2.2",
   "date": "2026-12-31",
   "notes": "Skills now uses the same underline tabs as the other pages, and buttons, filter chips and back links look the same everywhere. Back links also work with the keyboard."
@@ -43,10 +48,5 @@
   "version": "1.0.0",
   "date": "2026-12-27",
   "notes": "Second Brain Hub now opens on a Home page: a Start here list of anything that needs you (OneDrive, updates, Doctor), a search box that looks across wikis, skills, todos, transcripts, subscribers and Market Intel at once, recently updated wikis, new skills, your todos and recent transcripts, a setup health check, and the latest release notes with a list of past releases. Search is now called Wikis and holds Search, Map and Link health tabs; Doctor shows a Link health summary. Home is ⌘1 and Wikis is ⌘2."
- },
- {
-  "version": "0.31.0",
-  "date": "2026-12-26",
-  "notes": "Wiki cleanup reminders now live on the Doctor page instead of a banner on Search. Doctor shows when you last ran /wiki-cleanup and offers a one-click Open in Claude once it is a month overdue. Messages that used to name a person now say \"the Second Brain owner\"."
  }
 ]
