@@ -1,1 +1,1 @@
-The Auto rule pop-up now uses the standard dialog (Escape, Tab and focus work the same as Todos), list rows share one spacing, and Doctor and OneDrive card text is easier to read.
+Todos setup now installs the Python package it needs by itself (in its own folder, your Python is untouched). Skills uses the same underline tabs as the other pages, and buttons, filter chips and back links look the same everywhere; back links also work with the keyboard.

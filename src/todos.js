@@ -67,7 +67,7 @@ async function setupAction(a) {
   if (a === "copy") return navigator.clipboard.writeText(conn.command).then(() => api.toast("Command copied"), () => api.toast("Could not copy. Select the command and copy it by hand."));
   // Native dialog: window.confirm() in this webview returns a Promise (always truthy), so it never actually asks.
   const replace = a === "replace";
-  const msg = replace ? `This removes the existing “aiwork” connector (${conn.conflict}) and runs:\n\n${conn.command}\n\nContinue?` : `This copies the Todos server to the Hub's data folder and runs:\n\n${conn.command}\n\nContinue?`;
+  const msg = replace ? `This removes the existing “aiwork” connector (${conn.conflict}) and runs:\n\n${conn.command}\n\nContinue?` : `This copies the Todos server to the Hub's data folder and runs:\n\n${conn.command}\n\nIf the Python package "mcp" is missing, the Hub first installs it into its own private folder (about 30 MB, needs internet). Your Python is not changed.\n\nContinue?`;
   if (!(await api.confirm(msg, { title: "Set up Claude for Todos", okLabel: replace ? "Replace" : "Set up", cancelLabel: "Cancel" }))) return;
   try { await api.invoke("todos_setup_run", { replace }); api.toast("Connected. Restart Claude Code to load it."); }
   catch (e) { api.notifyError(`Setup failed:\n${e}`); }

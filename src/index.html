@@ -403,7 +403,7 @@
           <p class="td-hint"><kbd>F</kbd> search · <kbd>N</kbd> new · <kbd>E</kbd> edit · <kbd>↑</kbd><kbd>↓</kbd> select · <kbd>⇧↑</kbd><kbd>⇧↓</kbd> nudge · <kbd>T</kbd> to top · <kbd>B</kbd> to bottom · <kbd>Z</kbd> undo · click a row to open it in Claude</p>
         </div>
         <div id="td-setup-page" class="td-page hidden">
-          <button type="button" class="topbar-btn" data-setup="back">‹ Todos</button>
+          <a class="od-back" role="button" tabindex="0" data-setup="back">‹ Todos</a>
           <div id="td-setup"></div>
         </div>
         <dialog id="td-add"><h3>Add todo</h3>
@@ -506,7 +506,7 @@
         </div>
         <div class="skills-search-row">
           <div class="skills-search-line"><input id="skills-search" type="search" placeholder="Search all skills…" autocomplete="off" /><button class="suggest-new-btn" id="suggest-new-btn" title="Opens Claude Code to file a suggestion for a new shared skill">Suggest a new skill</button></div>
-          <span class="seg" id="skills-mode" role="group" aria-label="Skills view"><button class="topbar-btn on" data-mode="packs" aria-pressed="true">By pack</button><button class="topbar-btn" data-mode="all" aria-pressed="false">All skills</button></span>
+          <div class="pl-tabs" id="skills-mode" role="tablist" aria-label="Skills view"><button class="pl-tab on" role="tab" data-mode="packs" aria-selected="true">By pack</button><button class="pl-tab" role="tab" data-mode="all" aria-selected="false">All skills</button></div>
           <p class="hint muted" id="skills-hint">Packs group skills by plugin. Type to search every skill, including packs that are switched off.</p>
         </div>
         <div id="skills-recent" class="recent-box hidden" aria-label="Recently added skills"></div>

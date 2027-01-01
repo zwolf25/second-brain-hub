@@ -1,5 +1,10 @@
 [
  {
+  "version": "1.2.2",
+  "date": "2026-12-31",
+  "notes": "Skills now uses the same underline tabs as the other pages, and buttons, filter chips and back links look the same everywhere. Back links also work with the keyboard."
+ },
+ {
   "version": "1.2.1",
   "date": "2026-12-31",
   "notes": "The Auto rule pop-up now uses the standard dialog (Escape, Tab and focus work the same as Todos), list rows share one spacing, and Doctor and OneDrive card text is easier to read."
@@ -43,10 +48,5 @@
   "version": "0.31.0",
   "date": "2026-12-26",
   "notes": "Wiki cleanup reminders now live on the Doctor page instead of a banner on Search. Doctor shows when you last ran /wiki-cleanup and offers a one-click Open in Claude once it is a month overdue. Messages that used to name a person now say \"the Second Brain owner\"."
- },
- {
-  "version": "0.30.5",
-  "date": "2026-12-26",
-  "notes": "The Hub now shares its version and operating system with the Claude Code usage hook, so the team can see who is behind on updates. Failed Request VoC clicks and failed clipboard copies now say so instead of failing silently, and a few internal values are escaped more carefully."
  }
 ]

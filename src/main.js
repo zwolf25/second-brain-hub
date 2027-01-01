@@ -747,6 +747,8 @@ rowMenu.addEventListener("click", (e) => {
 });
 document.addEventListener("click", closeRowMenu);
 document.addEventListener("keydown", (e) => e.key === "Escape" && closeRowMenu());
+// Back links are <a role="button">: Enter and Space press them like a button.
+document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.("a.od-back[role=button]")) { e.preventDefault(); e.target.click(); } });
 
 // --- Auto rules: listed in Settings, edited in a modal. Saved as one ordered list. ---
 let autoRules = [];
@@ -1980,7 +1982,7 @@ skillsModeBar.addEventListener("click", (e) => {
   skillsMode = b.dataset.mode;
   for (const x of skillsModeBar.querySelectorAll("button")) {
     x.classList.toggle("on", x === b);
-    x.setAttribute("aria-pressed", String(x === b));
+    x.setAttribute("aria-selected", String(x === b));
   }
   applySkillsSearch();
 });

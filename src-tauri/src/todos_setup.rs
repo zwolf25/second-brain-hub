@@ -83,6 +83,37 @@ fn home() -> Option<PathBuf> { std::env::var_os("HOME").or_else(|| std::env::var
 
 pub fn server_dir(app_data: &Path) -> PathBuf { app_data.join("aiwork") }
 
+/// The Hub's own Python environment for the Todos server (BACKLOG F-28): holds `mcp<2` so the user's Python is never modified
+/// and Homebrew/uv Pythons (PEP 668, plain `pip install` refused) still work.
+fn venv_dir(app_data: &Path) -> PathBuf { app_data.join("aiwork-venv") }
+
+fn venv_python(app_data: &Path) -> PathBuf { venv_dir(app_data).join(if cfg!(windows) { "Scripts/python.exe" } else { "bin/python3" }) }
+
+/// Python that runs the registered server: the private venv once it exists (the server sits at `<app_data>/aiwork/mcp_server.py`), else the found one.
+fn runtime_python(server: &Path) -> String {
+    let venv = server.parent().and_then(Path::parent).map(venv_python).filter(|p| p.is_file());
+    venv.map(|p| p.display().to_string()).unwrap_or_else(python)
+}
+
+fn has_mcp(py: &str) -> bool { Command::new(py).args(["-c", "import mcp"]).output().is_ok_and(|o| o.status.success()) }
+
+/// Creates the venv and installs `mcp<2` into it, unless the found Python already has `mcp` (then nothing changes).
+fn ensure_mcp(app_data: &Path, py: &str) -> Result<(), String> {
+    if has_mcp(py) || has_mcp(&venv_python(app_data).display().to_string()) { return Ok(()); }
+    let dir = venv_dir(app_data);
+    let run = |cmd: &str, args: &[&str]| Command::new(cmd).args(args).output().map_err(|e| format!("could not start {cmd}: {e}"))
+        .and_then(|o| if o.status.success() { Ok(()) } else { Err(last_line(&o.stderr)) });
+    if !venv_python(app_data).is_file() { run(py, &["-m", "venv", &dir.display().to_string()]).map_err(|e| format!("could not create the Python environment: {e}"))?; }
+    let vpy = venv_python(app_data).display().to_string();
+    run(&vpy, &["-m", "pip", "install", "--disable-pip-version-check", "--default-timeout=20", "mcp<2"]).map_err(|e| {
+        let hint = if e.contains("CERTIFICATE_VERIFY_FAILED") { " Your network may be intercepting HTTPS (a corporate proxy): ask IT for the CA certificate, or use “Have Claude install Python”." } else { "" };
+        format!("could not install the Python package `mcp`: {e}.{hint}")
+    })?;
+    if has_mcp(&vpy) { Ok(()) } else { Err("the Python package `mcp` installed but does not import".into()) }
+}
+
+fn last_line(bytes: &[u8]) -> String { String::from_utf8_lossy(bytes).lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no details").trim().to_string() }
+
 /// `claude` as an absolute path when found in a usual install spot. A Spotlight/Dock launch gets a short PATH
 /// without `~/.local/bin`, so a bare `claude` lookup fails there. Falls back to PATH.
 fn claude_bin_in(home: Option<&Path>) -> PathBuf {
@@ -97,7 +128,7 @@ pub fn claude_bin() -> PathBuf { claude_bin_in(home().as_deref()) }
 /// Arguments for `claude mcp add`. The server is named `aiwork` everywhere so Zac's existing entry is never duplicated.
 pub fn add_args(db: &Path, server: &Path) -> Vec<String> {
     ["mcp", "add", "--scope", "user", "aiwork", "-e"].iter().map(|s| s.to_string())
-        .chain([format!("AIWORK_DB={}", db.display()), "--".into(), python(), server.display().to_string()]).collect()
+        .chain([format!("AIWORK_DB={}", db.display()), "--".into(), runtime_python(server), server.display().to_string()]).collect()
 }
 
 pub fn command_text(args: &[String]) -> String {
@@ -166,7 +197,7 @@ fn handshake(py: &str, server: &Path, db: &Path) -> Result<usize, String> {
             let mut buf = String::new();
             let _ = std::io::Read::read_to_string(&mut err, &mut buf);
             let last = buf.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("no response within 15 seconds");
-            Err(if last.contains("No module named 'mcp'") || last.contains("No module named \"mcp\"") { format!("the Python package `mcp` is missing: run `{py} -m pip install \"mcp<2\"`") } else { last.to_string() })
+            Err(if last.contains("No module named 'mcp'") || last.contains("No module named \"mcp\"") { "the Python package `mcp` is missing. Press “Set up for me…” and the Hub installs it in its own folder, leaving your Python alone".to_string() } else { last.to_string() })
         }
     }
 }
@@ -179,7 +210,7 @@ pub fn check(app_data: &Path, db: &Path) -> Check {
     let conflict = if connector { None } else { cj.as_deref().and_then(|s| foreign_entry(s, &server_dir(app_data))) };
     let handshake = if python_ok && server.exists() {
         // Check what Claude Code will really run: the registered command when it points at this DB, else our Python.
-        let py = cj.as_deref().and_then(|s| connector_command(s, db)).unwrap_or_else(python);
+        let py = cj.as_deref().and_then(|s| connector_command(s, db)).unwrap_or_else(|| runtime_python(&server));
         Some(match handshake(&py, &server, db) {
             Ok(n) if n >= EXPECTED_TOOLS => String::new(),
             Ok(n) => format!("expected {EXPECTED_TOOLS} tools, got {n}"),
@@ -202,6 +233,7 @@ pub fn install(app_data: &Path, bundled: &Path, db: &Path, replace: bool) -> Res
         return Err(format!("An `aiwork` connector already exists ({c}). Setup will not replace it unless you choose Replace."));
     }
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    ensure_mcp(app_data, &python())?;
     for f in FILES { std::fs::copy(bundled.join(f), dir.join(f)).map_err(|e| format!("copy {f}: {e}"))?; }
     let claude = claude_bin();
     let _ = Command::new(&claude).args(["mcp", "remove", "--scope", "user", "aiwork"]).output();
@@ -271,6 +303,39 @@ mod tests {
         std::fs::remove_dir_all(&h).unwrap();
         // shortcut: absent everywhere falls back to a bare PATH lookup (also true on a box with homebrew claude only if installed there)
         assert!(claude_bin_in(Some(&h)).file_name().is_some());
+    }
+
+    #[test]
+    fn private_venv_python_is_used_once_it_exists() {
+        let h = std::env::temp_dir().join(format!("sb-venv-test-{}", std::process::id()));
+        let server = h.join("aiwork/mcp_server.py");
+        assert_eq!(runtime_python(&server), python(), "no venv yet: the found Python");
+        let vpy = venv_python(&h);
+        std::fs::create_dir_all(vpy.parent().unwrap()).unwrap();
+        std::fs::write(&vpy, "").unwrap();
+        assert_eq!(runtime_python(&server), vpy.display().to_string());
+        assert!(add_args(Path::new("/d/tasks.db"), &server).contains(&vpy.display().to_string()), "the connector is registered with the venv Python");
+        std::fs::remove_dir_all(&h).unwrap();
+    }
+
+    // Needs internet and a Python 3.10+: cargo test -- --ignored real_venv
+    #[test]
+    #[ignore]
+    fn real_venv_install_gives_a_working_server() {
+        let h = std::env::temp_dir().join(format!("sb-realvenv-{}", std::process::id()));
+        std::fs::create_dir_all(&h).unwrap();
+        ensure_mcp(&h, &python()).unwrap();
+        let server = Path::new(env!("CARGO_MANIFEST_DIR")).join("aiwork/mcp_server.py");
+        let n = handshake(&venv_python(&h).display().to_string(), &server, &h.join("t.db")).unwrap();
+        assert!(n >= EXPECTED_TOOLS, "got {n} tools");
+        ensure_mcp(&h, &python()).unwrap(); // second call is a no-op
+        std::fs::remove_dir_all(&h).unwrap();
+    }
+
+    #[test]
+    fn a_missing_python_has_no_mcp() {
+        assert!(!has_mcp("/definitely/not/python"));
+        assert_eq!(last_line(b"a\n\nERROR: boom \n\n"), "ERROR: boom");
     }
 
     #[test]
